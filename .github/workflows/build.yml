@@ -37,7 +37,7 @@ jobs:
           assembly_csharp="$(find "$RUNNER_TEMP/ksp-reference" -type f -iname 'Assembly-CSharp.dll' -print -quit)"
           if [[ -z "$assembly_csharp" ]]; then echo 'Assembly-CSharp.dll missing' >&2; exit 1; fi
           managed_dir="$(dirname "$assembly_csharp")"
-          for assembly in Assembly-CSharp.dll UnityEngine.CoreModule.dll UnityEngine.InputLegacyModule.dll; do
+          for assembly in Assembly-CSharp.dll UnityEngine.CoreModule.dll UnityEngine.InputLegacyModule.dll UnityEngine.PhysicsModule.dll; do
             test -f "$managed_dir/$assembly" || { echo "Missing $assembly" >&2; exit 1; }
           done
           echo "KSP_MANAGED_DIR=$managed_dir" >> "$GITHUB_ENV"
