@@ -1,7 +1,7 @@
-VesselPOV 0.1.5 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.6 for Kerbal Space Program 1.12.5
 
 Installation:
-1. Close Kerbal Space Program.
+1. Close KSP.
 2. Extract this package into the root KSP installation folder.
 3. Confirm the plugin is located at GameData/VesselPOV/Plugins/VesselPOV.dll.
 4. Start KSP 1.12.5 and load a vessel in Flight.
@@ -13,10 +13,11 @@ Controls:
 - KSP owns IVA/FreeIVA view switching and crew selection; no persistent camera lock is held in IVA.
 
 Camera stability:
-- POV updates run in KSP TimingManager.BetterLateThanNever after floating-origin/Krakensbane corrections.
+- POV updates run in LateUpdate and KSP TimingManager.BetterLateThanNever after floating-origin/Krakensbane corrections.
 - Stock near clipping plane is preserved; FOV changes use FlightCamera.SetFoV().
 - Positions use the live Vessel.CoM and corrected ReferenceTransform craft-facing frame.
-- Spatial audio listener follows the POV camera and is restored when exiting.
+- Spatial audio listener follows the POV rig and is restored when exiting.
 - Front/aft/side/booster views use 0.50 m clearance beyond the measured vessel envelope.
+- Selecting a POV writes camera position, vessel CoM, FOV and clip distances to KSP.log for diagnosis.
 
 No new parts, PartModules, ModuleManager patches, second camera or video-stream dependencies are installed. Breaking Ground and Making History require no separate installation steps.
