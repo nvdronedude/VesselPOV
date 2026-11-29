@@ -16,9 +16,9 @@ Part-free camera plugin for Kerbal Space Program 1.12.5.
 - Starboard side view, at least 0.50 m beyond the full vessel bounds, looking outward at 90 degrees to the craft's forward axis.
 
 ## Camera timing and depth precision
-Camera position is refreshed in KSP's `TimingManager.TimingStage.BetterLateThanNever`, after the normal flight-integrator and floating-origin/Krakensbane correction stages. The mod does not move the camera from Unity's `OnPreCull` callback.
+Camera position is refreshed during `LateUpdate` and again in KSP's `TimingManager.TimingStage.BetterLateThanNever`, after the normal flight-integrator and floating-origin/Krakensbane correction stages. It is not moved from Unity's `OnPreCull` callback.
 
-VesselPOV preserves the stock near clipping plane and uses `FlightCamera.SetFoV()` for FOV updates. No custom near clip is imposed; this avoids reducing depth-buffer precision at large distances.
+VesselPOV preserves the stock near clipping plane and uses `FlightCamera.SetFoV()` for FOV updates. No custom near clip is imposed; this avoids reducing depth-buffer precision at large distances. When a view is selected, the log records camera world position, vessel CoM, distance, FOV, and near/far clip values for diagnosis.
 
 ## Coordinates, planetary systems and stability
 All vessel-facing POVs use the active vessel's live `Vessel.CoM` as their world-space origin and the KSP `ReferenceTransform` corrected into craft axes (+Z fore, +Y top, +X starboard). Bounds are measured relative to this same frame. No planet radius, Kerbin/Earth dimensions, or absolute planetary origin is hard-coded, so RSS/custom planet systems use the same live KSP vessel coordinates.
