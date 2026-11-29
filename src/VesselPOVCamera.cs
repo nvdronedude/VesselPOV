@@ -204,14 +204,42 @@ namespace VesselPOV
 
         private IEnumerator EnterAfterSwitch(Vessel target)
         {
-            yield return null;
+            // The stock C handler and IVA camera can finish their transition after this
+            // addon sees the key. Keep the camera-mode lock and wait for Flight to be
+            // stable before taking ownership of FlightCamera.
+            int stableFlightFrames = 0;
+            for (int frame = 0; frame < 8 && stableFlightFrames < 2; frame++)
+            {
+                yield return null;
+
+                if (HighLogic.LoadedScene != GameScenes.FLIGHT ||
+                    target == null ||
+                    FlightGlobals.ActiveVessel != target ||
+                    CameraManager.Instance == null)
+                    break;
+
+                CameraManager manager = CameraManager.Instance;
+                if (manager.currentCameraMode == CameraManager.CameraMode.Flight)
+                {
+                    stableFlightFrames++;
+                }
+                else
+                {
+                    stableFlightFrames = 0;
+                    if (manager.currentCameraMode == CameraManager.CameraMode.IVA ||
+                        manager.currentCameraMode == CameraManager.CameraMode.Internal)
+                        manager.SetCameraFlight();
+                }
+            }
+
             entering = false;
 
             if (HighLogic.LoadedScene != GameScenes.FLIGHT ||
                 target == null ||
                 FlightGlobals.ActiveVessel != target ||
                 CameraManager.Instance == null ||
-                CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight)
+                CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight ||
+                stableFlightFrames < 2)
                 yield break;
 
             camera = FlightCamera.fetch;
@@ -260,14 +288,19 @@ namespace VesselPOV
 
             // Match Camera Tools Continued: parent at vessel CoM, camera position in local offset.
             cameraParent = new GameObject("VesselPOV.CameraParent");
-            cameraParent.transform.SetPositionAndRotation(vesselWorldOrigin, cameraWorldRotation);
+            // Camera Tools Continued uses an unrotated CoM parent and writes the actual
+            // FlightCamera local pose. Keeping the parent rotation at identity avoids
+            // rotating KSP's camera rig itself (which can upset its internal camera state).
+            cameraParent.transform.SetPositionAndRotation(vesselWorldOrigin, Quaternion.identity);
 
             camera.SetTargetNone();
             // Preserve FlightCamera.mode. Camera Tools Continued deactivates Update()
             // without forcing FREE, retaining KSP's camera configuration.
-            camera.transform.SetParent(cameraParent.transform, false);
+            // SetParent with worldPositionStays=true preserves the exact stock pose;
+            // the local pose is then explicitly expressed relative to the CoM parent.
+            camera.transform.SetParent(cameraParent.transform, true);
             camera.transform.localPosition = cameraParent.transform.InverseTransformPoint(cameraWorldPosition);
-            camera.transform.localRotation = Quaternion.identity;
+            camera.transform.localRotation = cameraWorldRotation;
             camera.transform.localScale = Vector3.one;
             camera.DeactivateUpdate();
 
@@ -727,31 +760,23 @@ namespace VesselPOV
 
             if (manualOrbitActive)
             {
-                // Orbit around CoM at the original radius and look back at the craft.
-                Quaternion frame = GetVesselFacingRotation(vessel);
-                Quaternion localOrbit = Quaternion.Euler(
+                // Middle-mouse is a look-direction control, not an orbit control:
+                // the camera remains at exactly the same craft-relative position.
+                // Apply yaw/pitch in the selected view's local camera frame.
+                Quaternion lookOffset = Quaternion.Euler(
                     -manualOrbitPitch * Mathf.Rad2Deg,
                     manualOrbitYaw * Mathf.Rad2Deg,
                     0f);
-                Quaternion worldOrbit = frame * localOrbit * Quaternion.Inverse(frame);
-
-                worldPosition = vesselOrigin + worldOrbit * (baseWorldPosition - vesselOrigin);
-
-                Vector3 lookDirection = vesselOrigin - worldPosition;
-                Vector3d vesselUp = vessel.up;
-                Vector3 upDirection = vesselUp.sqrMagnitude > 0.001
-                    ? new Vector3((float)vesselUp.x, (float)vesselUp.y, (float)vesselUp.z).normalized
-                    : frame * Vector3.up;
-
-                if (lookDirection.sqrMagnitude > 0.001f)
-                    worldRotation = Quaternion.LookRotation(lookDirection.normalized, upDirection);
+                worldRotation = baseWorldRotation * lookOffset;
             }
 
-            // Camera Tools Continued keeps the rig origin at vessel CoM and the actual
-            // camera as a local offset beneath it. This avoids a camera parent far from CoM.
-            cameraParent.transform.SetPositionAndRotation(vesselOrigin, worldRotation);
-            camera.transform.localPosition = cameraParent.transform.InverseTransformPoint(worldPosition);
-            camera.transform.localRotation = Quaternion.identity;
+            // Match Camera Tools Continued: the independent parent follows CoM but
+            // remains unrotated. The FlightCamera itself receives the world pose as
+            // local position/rotation. This keeps the camera rig away from animated
+            // docking-port/part hierarchies while preserving a stable vessel-relative pose.
+            cameraParent.transform.SetPositionAndRotation(vesselOrigin, Quaternion.identity);
+            camera.transform.localPosition = worldPosition - vesselOrigin;
+            camera.transform.localRotation = worldRotation;
             camera.transform.localScale = Vector3.one;
 
             if (camera.transform.parent != cameraParent.transform)
@@ -762,8 +787,9 @@ namespace VesselPOV
                 camera.transform.localRotation = Quaternion.identity;
             }
 
-            if (camera.Target != null)
-                camera.SetTargetNone();
+            // The target is cleared once on entry. Do not call SetTargetNone every
+            // frame: that repeatedly touches FlightCamera's target state and is not
+            // needed while the addon owns its transform.
         }
 
         private void UpdateCameraPoseAfterKSP()
