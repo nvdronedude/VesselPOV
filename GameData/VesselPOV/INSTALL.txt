@@ -1,25 +1,22 @@
-VesselPOV 0.1.4 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.5 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close Kerbal Space Program.
-2. Extract this package into the root Kerbal Space Program folder.
-3. Confirm the plugin is located at:
-   GameData/VesselPOV/Plugins/VesselPOV.dll
+2. Extract this package into the root KSP installation folder.
+3. Confirm the plugin is located at GameData/VesselPOV/Plugins/VesselPOV.dll.
 4. Start KSP 1.12.5 and load a vessel in Flight.
 
 Controls:
-- The current KSP Camera Mode binding (default C) enters stock IVA from stock exterior, enters VesselPOV from IVA, and exits VesselPOV to stock exterior.
-- The current KSP Camera Next binding (default V) cycles POVs only while VesselPOV is active. Outside POV, KSP handles its native V perspective cycle.
-- Hold Alt and use the mouse wheel to change the current POV FOV (20°-120°, default 60°). This does not switch views.
+- Current KSP Camera Mode binding (default C): stock exterior -> stock IVA/FreeIVA -> VesselPOV -> stock exterior.
+- Current KSP Camera Next binding (default V): cycles VesselPOV views only while VesselPOV is active. Outside POV, KSP handles its native stock camera perspective cycle.
+- Alt + mouse wheel adjusts the current POV's FOV (20°-120°, default 60°), without changing views.
+- KSP owns IVA/FreeIVA view switching and crew selection; no persistent camera lock is held in IVA.
 
-Coordinate frame and RSS:
-- Vessel POV positions use the live Vessel.CoM plus the KSP ReferenceTransform corrected to craft axes.
-- No Kerbin/Earth radius or planetary-origin assumptions are used. RSS/custom planet systems use the same KSP vessel coordinates.
-- The stock FlightCamera audio listener follows the POV rig and is restored when exiting.
+Camera stability:
+- POV updates run in KSP TimingManager.BetterLateThanNever after floating-origin/Krakensbane corrections.
+- Stock near clipping plane is preserved; FOV changes use FlightCamera.SetFoV().
+- Positions use the live Vessel.CoM and corrected ReferenceTransform craft-facing frame.
+- Spatial audio listener follows the POV camera and is restored when exiting.
+- Front/aft/side/booster views use 0.50 m clearance beyond the measured vessel envelope.
 
-Camera clearance:
-- Front, aft, side and booster views use a 0.50 m margin outside the vessel's measured visible/collider bounds.
-- Docking cameras look outward along the docking node's local +Z / forward axis.
-- The booster re-entry view is mounted outside the hull and points aft toward the engine section.
-
-No new parts, PartModules, ModuleManager patches, or additional runtime dependencies are installed. Breaking Ground and Making History require no separate setup.
+No new parts, PartModules, ModuleManager patches, second camera or video-stream dependencies are installed. Breaking Ground and Making History require no separate installation steps.
