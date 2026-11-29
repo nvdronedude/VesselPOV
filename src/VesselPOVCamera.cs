@@ -738,8 +738,9 @@ namespace VesselPOV
                 worldPosition = vesselOrigin + worldOrbit * (baseWorldPosition - vesselOrigin);
 
                 Vector3 lookDirection = vesselOrigin - worldPosition;
-                Vector3 upDirection = vessel.up.sqrMagnitude > 0.001f
-                    ? vessel.up.normalized
+                Vector3d vesselUp = vessel.up;
+                Vector3 upDirection = vesselUp.sqrMagnitude > 0.001
+                    ? new Vector3((float)vesselUp.x, (float)vesselUp.y, (float)vesselUp.z).normalized
                     : frame * Vector3.up;
 
                 if (lookDirection.sqrMagnitude > 0.001f)
