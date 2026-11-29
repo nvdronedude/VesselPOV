@@ -10,7 +10,6 @@ namespace VesselPOV
     {
         private const string LockId = "VesselPOV_CameraModeKeys";
         private const float SafetyMargin = 0.5f;
-        private const float PovNearClip = 0.03f;
         private const float MinPovFov = 20f;
         private const float MaxPovFov = 120f;
         private const float FovPerWheelNotch = 4f;
@@ -24,7 +23,7 @@ namespace VesselPOV
         private float oldMainFov, oldFlightFov, oldNear;
         private FlightCamera.Modes oldMode;
         private FlightCamera.TargetMode oldTargetMode;
-        private bool oldUpdate, oldAudioActive, active, entering, locked, preCullRegistered;
+        private bool oldUpdate, oldAudioActive, active, entering, locked, timingRegistered;
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
@@ -116,7 +115,8 @@ namespace VesselPOV
                 return;
             }
 
-            ApplyActiveCameraPose();
+            // The camera-parent pose is updated by KSP's BetterLateThanNever timing callback,
+            // after its floating-origin and Krakensbane corrections have run.
         }
 
         private void OnDestroy()
@@ -130,14 +130,10 @@ namespace VesselPOV
         private void UpdateLock()
         {
             bool inFlight = HighLogic.LoadedScene == GameScenes.FLIGHT && !MapView.MapIsEnabled;
-            CameraManager manager = CameraManager.Instance;
-            bool inIva = inFlight && manager != null &&
-                (manager.currentCameraMode == CameraManager.CameraMode.IVA ||
-                 manager.currentCameraMode == CameraManager.CameraMode.Internal);
 
-            // Lock only while POV owns the camera or while IVA's C key should enter POV.
-            // In stock exterior view leave camera mode and perspective input to KSP.
-            bool wantLock = inFlight && (active || entering || inIva);
+            // Never lock controls for the duration of IVA: KSP must retain full control
+            // of internal view switching and active-crew selection.
+            bool wantLock = inFlight && (active || entering);
 
             if (wantLock && !locked)
             {
@@ -174,7 +170,8 @@ namespace VesselPOV
             if (manager.currentCameraMode == CameraManager.CameraMode.Flight ||
                 manager.currentCameraMode == CameraManager.CameraMode.External)
             {
-                // Prevent KSP from processing the same C press a second time.
+                // A short lock suppresses only this transition keypress. UpdateLock()
+                // releases it on the next frame, leaving stock IVA controls untouched.
                 InputLockManager.SetControlLock(ControlTypes.CAMERAMODES, LockId);
                 locked = true;
 
@@ -198,6 +195,11 @@ namespace VesselPOV
 
             if (CameraManager.Instance == null)
                 return;
+
+            // Block the C press that requests the IVA -> POV transition, then retain
+            // the lock only while the POV camera is actually active.
+            InputLockManager.SetControlLock(ControlTypes.CAMERAMODES, LockId);
+            locked = true;
 
             if (CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight)
                 CameraManager.Instance.SetCameraFlight();
@@ -284,8 +286,10 @@ namespace VesselPOV
             active = true;
             ApplyView();
 
-            Camera.onPreCull += OnCameraPreCull;
-            preCullRegistered = true;
+            TimingManager.FixedUpdateAdd(
+                TimingManager.TimingStage.BetterLateThanNever,
+                UpdateCameraPoseAfterKSP);
+            timingRegistered = true;
         }
 
         private List<View> BuildViews(Vessel activeVessel)
@@ -604,8 +608,8 @@ namespace VesselPOV
             ApplyActiveCameraPose();
             ApplyFieldOfView(views[index]);
 
-            if (camera.mainCamera != null)
-                camera.mainCamera.nearClipPlane = PovNearClip;
+            // Preserve KSP's stock near clip plane. An artificially tiny near plane
+            // reduces depth-buffer precision at orbital/far distances and can flicker.
 
             Message("POV: " + views[index].Name + " (" + (index + 1) + "/" + views.Count + ")");
         }
@@ -654,17 +658,19 @@ namespace VesselPOV
 
             if (camera.Target != null)
                 camera.SetTargetNone();
-
-            camera.DeactivateUpdate();
         }
 
         // Re-apply the pose immediately before the owned FlightCamera renders. This catches
         // late floating-origin/Krakensbane transform corrections that happen after LateUpdate.
-        private void OnCameraPreCull(Camera renderingCamera)
+        private void UpdateCameraPoseAfterKSP()
         {
-            if (!active || camera == null || camera.mainCamera == null || renderingCamera != camera.mainCamera)
+            if (!active || !timingRegistered || HighLogic.LoadedScene != GameScenes.FLIGHT ||
+                MapView.MapIsEnabled || CameraManager.Instance == null ||
+                CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight)
                 return;
 
+            // Camera Tools Continued corrects its camera at BetterLateThanNever.
+            // Resolve against the live CoM after KSP's floating-origin/Krakensbane moves.
             ApplyActiveCameraPose();
         }
 
@@ -675,16 +681,19 @@ namespace VesselPOV
 
             float fov = Mathf.Clamp(view.FieldOfView, MinPovFov, MaxPovFov);
             view.FieldOfView = fov;
-            camera.FieldOfView = fov;
+
+            // Follow Camera Tools Continued: let FlightCamera.SetFoV update KSP's FOV state.
             camera.SetFoV(fov);
         }
 
         private void StopPov()
         {
-            if (preCullRegistered)
+            if (timingRegistered)
             {
-                Camera.onPreCull -= OnCameraPreCull;
-                preCullRegistered = false;
+                TimingManager.FixedUpdateRemove(
+                    TimingManager.TimingStage.BetterLateThanNever,
+                    UpdateCameraPoseAfterKSP);
+                timingRegistered = false;
             }
 
             if (!active && camera == null && cameraParent == null)
@@ -705,8 +714,7 @@ namespace VesselPOV
                     flightCamera.transform.localRotation = oldRotation;
                     flightCamera.transform.localScale = oldScale;
                     flightCamera.mode = oldMode;
-                    flightCamera.FieldOfView = oldFlightFov;
-                    flightCamera.SetFoV(oldMainFov);
+                    flightCamera.SetFoV(oldFlightFov);
 
                     if (flightCamera.mainCamera != null)
                         flightCamera.mainCamera.nearClipPlane = oldNear;
