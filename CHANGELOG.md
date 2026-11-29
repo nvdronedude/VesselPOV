@@ -1,19 +1,20 @@
 # Changelog
 
+## 0.1.4
+- Replaced vessel.transform camera coordinates with the live loaded Vessel.CoM plus KSP's corrected ReferenceTransform facing frame (+Z fore, +Y up, +X starboard).
+- Recomputed renderer and collider bounds in the same CoM-relative vessel-facing frame.
+- Uses no hard-coded Kerbin/Earth radius or planetary origin; RSS/custom planet systems rely on KSP's live CoM and floating-origin frame.
+- Moves FlightCamera.AudioListenerGameObject with the POV rig and restores it afterwards, so spatial audio follows the active POV.
+- Removed the global flight-scene camera input lock. KSP receives its stock Camera Next (V) input whenever VesselPOV is not active.
+- Uses the configured Camera Mode binding (C) to enter IVA, enter POV from IVA, and exit POV to stock exterior; locks only while IVA/POV requires it.
+
 ## 0.1.3
 - Changed Alt + mouse wheel to adjust the current POV's field of view, not switch views.
-- FOV is stored per POV, adjustable from 20° to 120°; default is 60°.
-- Moved FlightCamera under a neutral standalone camera parent instead of parenting the camera rig directly to moving vessel/part transforms.
-- Reasserted camera-parent world pose in LateUpdate and immediately before rendering to reduce jitter/flicker from vessel transform and floating-origin updates.
-- Restore original camera parent, local transform, camera mode, FlightCamera FOV, rendered FOV, near clip and update state when leaving POV.
+- FlightCamera moved under a neutral standalone camera parent.
+- Added pre-render pose refresh and per-view FOV.
 
 ## 0.1.2
-- Added a 0.50 m clearance beyond the complete visible/collider bounds for front, aft, side and booster views.
-- Moved docking cameras out along the docking transform's local +Z / forward axis; camera looks outward.
-- Added Alt + mouse-wheel input and configured KSP keybinding support.
-- Added a Falcon 9 booster-style hull-mounted re-entry view aimed aft.
-
-## 0.1.1
-- Corrected front, aft and starboard side camera views to look outward.
-- Uses the existing stock FlightCamera; no streaming or capture pipeline.
-- Added automated KSP 1.12.5 build and GameData packaging.
+- Added 0.50 m clearance beyond visible/collider bounds.
+- Corrected docking cameras to look outward along the docking node forward axis.
+- Added Alt + mouse wheel input and configured KSP keybinding support.
+- Added a Falcon 9 booster-style hull-mounted re-entry view.
