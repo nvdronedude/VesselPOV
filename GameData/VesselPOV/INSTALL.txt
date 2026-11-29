@@ -1,4 +1,4 @@
-VesselPOV for Kerbal Space Program 1.12.5
+VesselPOV 0.1.2 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close Kerbal Space Program.
@@ -7,8 +7,14 @@ Installation:
    GameData/VesselPOV/Plugins/VesselPOV.dll
 4. Start KSP 1.12.5 and load a vessel in Flight.
 
-No new parts, ModuleManager patches, or additional runtime dependencies are installed.
-Controls: C cycles stock exterior / stock IVA / VesselPOV; V cycles VesselPOV views.
+Controls:
+- The mod uses the current KSP Camera Mode binding (default C) to cycle stock exterior -> stock IVA / FreeIVA -> VesselPOV -> stock exterior.
+- The mod uses the current KSP Camera Next binding (default V) to cycle POVs. Outside VesselPOV, stock Camera Next behaviour is retained.
+- Hold Alt and use the mouse wheel to cycle POVs while in VesselPOV.
 
-This package is built against the KSP 1.12.5 reference assemblies. Breaking Ground
-and Making History do not require separate installation steps for this mod.
+Camera clearance:
+- Front, aft, side and booster views use a 0.50 m margin outside the vessel's measured visible/collider bounds.
+- Docking cameras look outward along the docking node's local +Z / forward axis.
+- The booster re-entry view is mounted outside the hull and points aft toward the engine section.
+
+No new parts, PartModules, ModuleManager patches, or additional runtime dependencies are installed. Breaking Ground and Making History require no separate installation steps.
