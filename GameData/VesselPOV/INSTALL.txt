@@ -1,23 +1,26 @@
-VesselPOV 0.1.6 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.7 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close KSP.
-2. Extract this package into the root KSP installation folder.
-3. Confirm the plugin is located at GameData/VesselPOV/Plugins/VesselPOV.dll.
-4. Start KSP 1.12.5 and load a vessel in Flight.
+2. Remove the old GameData/VesselPOV folder.
+3. Extract this package into the root KSP installation folder.
+4. Confirm the plugin is located at GameData/VesselPOV/Plugins/VesselPOV.dll.
 
 Controls:
-- Current KSP Camera Mode binding (default C): stock exterior -> stock IVA/FreeIVA -> VesselPOV -> stock exterior.
-- Current KSP Camera Next binding (default V): cycles VesselPOV views only while VesselPOV is active. Outside POV, KSP handles its native stock camera perspective cycle.
-- Alt + mouse wheel adjusts the current POV's FOV (20°-120°, default 60°), without changing views.
-- KSP owns IVA/FreeIVA view switching and crew selection; no persistent camera lock is held in IVA.
+- Stock KSP handles Camera Mode (default C) from exterior to IVA.
+- In IVA/FreeIVA, Camera Mode (default C) enters VesselPOV.
+- In VesselPOV, Camera Mode (default C) returns to stock exterior.
+- Camera Next (default V) cycles POVs only while VesselPOV is active; outside POV, KSP handles stock camera perspectives.
+- Alt + mouse wheel changes the current POV FOV (20°-120°, default 60°).
+- Middle mouse + mouse movement orbits the current POV around the vessel at the same radius, looking back at the vessel.
+- Configured KSP Camera Orbit keys and Camera Heading/Pitch axes also orbit the POV, supporting custom key/controller bindings.
+- Orbit offset resets on POV switch, exit and re-entry.
 
-Camera stability:
-- POV updates run in LateUpdate and KSP TimingManager.BetterLateThanNever after floating-origin/Krakensbane corrections.
-- Stock near clipping plane is preserved; FOV changes use FlightCamera.SetFoV().
-- Positions use the live Vessel.CoM and corrected ReferenceTransform craft-facing frame.
-- Spatial audio listener follows the POV rig and is restored when exiting.
-- Front/aft/side/booster views use 0.50 m clearance beyond the measured vessel envelope.
-- Selecting a POV writes camera position, vessel CoM, FOV and clip distances to KSP.log for diagnosis.
+Camera rig:
+- Uses a CoM-centred parent with a local FlightCamera offset, following the Camera Tools Continued pattern.
+- Preserves the original FlightCamera.mode.
+- Audio listener follows the actual FlightCamera transform and is restored on exit.
+- Camera updates run during LateUpdate and KSP TimingManager.BetterLateThanNever.
+- Stock near clip is preserved; FOV changes use FlightCamera.SetFoV().
 
 No new parts, PartModules, ModuleManager patches, second camera or video-stream dependencies are installed. Breaking Ground and Making History require no separate installation steps.
