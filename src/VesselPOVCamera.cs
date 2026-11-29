@@ -115,8 +115,9 @@ namespace VesselPOV
                 return;
             }
 
-            // The camera-parent pose is updated by KSP's BetterLateThanNever timing callback,
-            // after its floating-origin and Krakensbane corrections have run.
+            // Match Camera Tools Continued: refresh once per rendered frame, then also
+            // apply the post-Krakensbane correction in BetterLateThanNever.
+            ApplyActiveCameraPose();
         }
 
         private void OnDestroy()
@@ -610,6 +611,19 @@ namespace VesselPOV
 
             // Preserve KSP's stock near clip plane. An artificially tiny near plane
             // reduces depth-buffer precision at orbital/far distances and can flicker.
+
+            if (camera != null && camera.mainCamera != null && vessel != null)
+            {
+                float distanceFromCom = Vector3.Distance(camera.transform.position, vessel.CoM);
+                Debug.Log(
+                    "[VesselPOV] View=" + views[index].Name +
+                    ", camera=" + camera.transform.position.ToString("F2") +
+                    ", CoM=" + vessel.CoM.ToString("F2") +
+                    ", distance=" + distanceFromCom.ToString("F2") + "m" +
+                    ", FOV=" + camera.mainCamera.fieldOfView.ToString("F1") +
+                    ", clip=" + camera.mainCamera.nearClipPlane.ToString("F3") +
+                    "-" + camera.mainCamera.farClipPlane.ToString("F0") + "m");
+            }
 
             Message("POV: " + views[index].Name + " (" + (index + 1) + "/" + views.Count + ")");
         }
