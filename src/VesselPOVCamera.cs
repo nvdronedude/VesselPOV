@@ -27,7 +27,6 @@ namespace VesselPOV
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
-        private float scrollAccumulator;
 
         private sealed class View
         {
@@ -63,7 +62,6 @@ namespace VesselPOV
             {
                 if (active)
                     StopPov();
-                scrollAccumulator = 0f;
                 return;
             }
 
@@ -96,8 +94,7 @@ namespace VesselPOV
             }
             else
             {
-                scrollAccumulator = 0f;
-
+    
                 // Preserve stock V behaviour outside VesselPOV.
                 if (cameraNextPressed)
                     CycleStockCameraStyle();
