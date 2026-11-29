@@ -1,17 +1,11 @@
 # Changelog
 
-## 0.1.6
-- Refresh the live POV camera pose during LateUpdate as well as KSP TimingManager.BetterLateThanNever, following Camera Tools Continued's per-frame plus post-Krakensbane approach.
-- Log one diagnostic line whenever a POV is selected: world camera position, vessel CoM, distance from CoM, FOV, and near/far clip range.
-
-## 0.1.5
-- Replaced Unity OnPreCull camera movement with KSP TimingManager BetterLateThanNever updates, matching Camera Tools Continued's post-Krakensbane timing.
-- Removed the forced 0.03 m near clip plane; preserve KSP's stock near clipping distance.
-- Set FOV only through FlightCamera.SetFoV().
-- Limited the CAMERAMODES input lock to POV ownership/transitions only; never hold it for the duration of IVA.
-- Outside VesselPOV, KSP handles native Camera Next (V) input.
-
-## 0.1.4
-- Replaced vessel.transform coordinates with live Vessel.CoM plus the corrected ReferenceTransform facing frame.
-- Added spatial audio-listener movement with the POV rig.
-- Removed global flight-scene camera input lock.
+## 0.1.7
+- Reworked the FlightCamera rig to match Camera Tools Continued's CoM-centred parent/local camera-offset model.
+- Preserve the original FlightCamera mode instead of forcing FREE.
+- Stock KSP now owns stock exterior C -> IVA, retaining native cockpit selection, IVA view cycling and FreeIVA handling.
+- VesselPOV handles C only for IVA -> POV and POV -> exterior transitions.
+- Added KSP-style middle-mouse drag to orbit around the active vessel, looking back at the craft at the original camera radius.
+- Added configured Camera Orbit arrow bindings and configured camera heading/pitch axes for custom key/controller bindings.
+- Orbit offsets reset on each POV switch and on exit to stock camera.
+- AudioListener follows the FlightCamera transform rather than the CoM parent.
