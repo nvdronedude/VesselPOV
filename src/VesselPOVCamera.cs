@@ -17,13 +17,14 @@ namespace VesselPOV
 
         private FlightCamera camera;
         private GameObject cameraParent;
-        private Transform oldParent, oldTarget;
-        private Vector3 oldPosition, oldScale;
-        private Quaternion oldRotation;
+        private GameObject audioListenerObject;
+        private Transform oldParent, oldTarget, oldAudioParent;
+        private Vector3 oldPosition, oldScale, oldAudioLocalPosition, oldAudioLocalScale;
+        private Quaternion oldRotation, oldAudioLocalRotation;
         private float oldMainFov, oldFlightFov, oldNear;
         private FlightCamera.Modes oldMode;
         private FlightCamera.TargetMode oldTargetMode;
-        private bool oldUpdate, active, entering, locked, preCullRegistered;
+        private bool oldUpdate, oldAudioActive, active, entering, locked, preCullRegistered;
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
@@ -35,13 +36,15 @@ namespace VesselPOV
             public Vector3 Position;
             public Quaternion Rotation;
             public float FieldOfView = 60f;
+            public bool VesselFrame;
 
-            public View(string name, Transform anchor, Vector3 position, Quaternion rotation)
+            public View(string name, Transform anchor, Vector3 position, Quaternion rotation, bool vesselFrame = false)
             {
                 Name = name;
                 Anchor = anchor;
                 Position = position;
                 Rotation = rotation;
+                VesselFrame = vesselFrame;
             }
         }
 
@@ -68,16 +71,9 @@ namespace VesselPOV
             if (entering)
                 return;
 
-            // Read the actual KSP bindings rather than hard-coding C and V.
-            // GetKeyDown(true) is intentional: this addon owns camera-mode input while in Flight
-            // and applies its own CAMERAMODES input lock to prevent duplicate stock handling.
             bool cameraModePressed = GameSettings.CAMERA_MODE != null
                 ? GameSettings.CAMERA_MODE.GetKeyDown(true)
                 : Input.GetKeyDown(KeyCode.C);
-
-            bool cameraNextPressed = GameSettings.CAMERA_NEXT != null
-                ? GameSettings.CAMERA_NEXT.GetKeyDown(true)
-                : Input.GetKeyDown(KeyCode.V);
 
             if (cameraModePressed)
             {
@@ -85,19 +81,17 @@ namespace VesselPOV
                 return;
             }
 
+            // Do not consume Camera Next outside VesselPOV: KSP must own stock V cycling.
             if (active)
             {
+                bool cameraNextPressed = GameSettings.CAMERA_NEXT != null
+                    ? GameSettings.CAMERA_NEXT.GetKeyDown(true)
+                    : Input.GetKeyDown(KeyCode.V);
+
                 if (cameraNextPressed)
                     NextView();
 
                 HandleAltScroll();
-            }
-            else
-            {
-    
-                // Preserve stock V behaviour outside VesselPOV.
-                if (cameraNextPressed)
-                    CycleStockCameraStyle();
             }
         }
 
@@ -116,7 +110,7 @@ namespace VesselPOV
                 return;
             }
 
-            if (views.Count == 0 || views[index].Anchor == null)
+            if (views.Count == 0 || (!views[index].VesselFrame && views[index].Anchor == null))
             {
                 Rebuild();
                 return;
@@ -135,7 +129,15 @@ namespace VesselPOV
 
         private void UpdateLock()
         {
-            bool wantLock = HighLogic.LoadedScene == GameScenes.FLIGHT && !MapView.MapIsEnabled;
+            bool inFlight = HighLogic.LoadedScene == GameScenes.FLIGHT && !MapView.MapIsEnabled;
+            CameraManager manager = CameraManager.Instance;
+            bool inIva = inFlight && manager != null &&
+                (manager.currentCameraMode == CameraManager.CameraMode.IVA ||
+                 manager.currentCameraMode == CameraManager.CameraMode.Internal);
+
+            // Lock only while POV owns the camera or while IVA's C key should enter POV.
+            // In stock exterior view leave camera mode and perspective input to KSP.
+            bool wantLock = inFlight && (active || entering || inIva);
 
             if (wantLock && !locked)
             {
@@ -172,25 +174,18 @@ namespace VesselPOV
             if (manager.currentCameraMode == CameraManager.CameraMode.Flight ||
                 manager.currentCameraMode == CameraManager.CameraMode.External)
             {
+                // Prevent KSP from processing the same C press a second time.
+                InputLockManager.SetControlLock(ControlTypes.CAMERAMODES, LockId);
+                locked = true;
+
                 if (manager.SetCameraIVA())
                     Message("Camera: Interior (stock / FreeIVA)");
                 else
+                {
+                    InputLockManager.RemoveControlLock(LockId);
+                    locked = false;
                     BeginPov();
-            }
-        }
-
-        private void CycleStockCameraStyle()
-        {
-            CameraManager manager = CameraManager.Instance;
-            FlightCamera flightCamera = FlightCamera.fetch;
-
-            if (manager == null || flightCamera == null)
-                return;
-
-            if (manager.currentCameraMode == CameraManager.CameraMode.Flight ||
-                manager.currentCameraMode == CameraManager.CameraMode.External)
-            {
-                flightCamera.SetNextMode();
+                }
             }
         }
 
@@ -251,8 +246,18 @@ namespace VesselPOV
             oldNear = camera.mainCamera.nearClipPlane;
             oldUpdate = camera.updateActive;
 
-            // Do not parent FlightCamera directly to the vessel/part hierarchy.
-            // KSP camera mods commonly use a neutral parent and move that parent instead.
+            // FlightCamera's spatial-audio listener is a separate GameObject in KSP.
+            audioListenerObject = camera.AudioListenerGameObject;
+            if (audioListenerObject != null && audioListenerObject.transform != camera.transform)
+            {
+                Transform listenerTransform = audioListenerObject.transform;
+                oldAudioParent = listenerTransform.parent;
+                oldAudioLocalPosition = listenerTransform.localPosition;
+                oldAudioLocalRotation = listenerTransform.localRotation;
+                oldAudioLocalScale = listenerTransform.localScale;
+                oldAudioActive = audioListenerObject.activeSelf;
+            }
+
             cameraParent = new GameObject("VesselPOV.CameraParent");
             cameraParent.transform.SetPositionAndRotation(camera.transform.position, camera.transform.rotation);
 
@@ -263,6 +268,15 @@ namespace VesselPOV
             camera.transform.localRotation = Quaternion.identity;
             camera.transform.localScale = Vector3.one;
             camera.DeactivateUpdate();
+
+            if (audioListenerObject != null && audioListenerObject.transform != camera.transform)
+            {
+                audioListenerObject.transform.SetParent(cameraParent.transform, false);
+                audioListenerObject.transform.localPosition = Vector3.zero;
+                audioListenerObject.transform.localRotation = Quaternion.identity;
+                audioListenerObject.transform.localScale = Vector3.one;
+                audioListenerObject.SetActive(true);
+            }
 
             views.Clear();
             views.AddRange(built);
@@ -277,25 +291,26 @@ namespace VesselPOV
         private List<View> BuildViews(Vessel activeVessel)
         {
             List<View> result = new List<View>();
-
-            if (activeVessel == null || activeVessel.transform == null)
+            if (activeVessel == null)
                 return result;
 
             Vector3 min;
             Vector3 max;
-
             if (!TryGetVesselBounds(activeVessel, out min, out max))
             {
                 min = new Vector3(-0.5f, -0.5f, -0.5f);
                 max = new Vector3(0.5f, 0.5f, 0.5f);
             }
 
+            Quaternion vesselFrame = GetVesselFacingRotation(activeVessel);
+            Quaternion inverseFrame = Quaternion.Inverse(vesselFrame);
+            Vector3 vesselOrigin = GetVesselWorldOrigin(activeVessel);
             Vector3 center = (min + max) * 0.5f;
             float length = Mathf.Max(max.z - min.z, 0.01f);
             float width = Mathf.Max(max.x - min.x, 0.01f);
 
-            // Docking node local +Y is the port-facing direction in KSP's docking-port frame.
-            // Move 50 cm out along that normal and rotate the camera's +Z view axis onto +Y.
+            // Docking node local +Z (blue axis) points outward. Project the whole
+            // vessel envelope along this axis and place the camera beyond it.
             foreach (Part part in activeVessel.parts)
             {
                 if (part == null || part.State == PartStates.DEAD || part.Modules == null)
@@ -308,75 +323,72 @@ namespace VesselPOV
                         continue;
 
                     Transform node = dockingNode.nodeTransform;
-
                     if (node == null && !String.IsNullOrEmpty(dockingNode.nodeTransformName))
                         node = part.FindModelTransform(dockingNode.nodeTransformName);
+                    if (node == null)
+                        continue;
 
-                    if (node != null)
-                    {
-                        // KSP docking transforms face along their local +Z / blue axis.
-                        // Use the node's actual world forward (not its local up axis).
-                        Vector3 outwardWorld = node.forward.normalized;
-                        Vector3 outwardLocal = activeVessel.transform.InverseTransformDirection(outwardWorld).normalized;
-                        Vector3 nodeLocal = activeVessel.transform.InverseTransformPoint(node.position);
+                    Vector3 outwardWorld = node.forward.normalized;
+                    Vector3 outwardLocal = (inverseFrame * outwardWorld).normalized;
+                    Vector3 nodeLocal = inverseFrame * (node.position - vesselOrigin);
+                    float furthestProjection = GetMaxProjection(min, max, outwardLocal);
+                    float offset = Mathf.Max(
+                        SafetyMargin,
+                        furthestProjection - Vector3.Dot(nodeLocal, outwardLocal) + SafetyMargin);
 
-                        // Place the camera beyond the furthest point of the whole vessel along
-                        // this docking axis, then add the 0.50 m clearance. This avoids clipping
-                        // even when a port transform sits slightly inside a custom part's mesh.
-                        float furthestProjection = GetMaxProjection(min, max, outwardLocal);
-                        float offset = Mathf.Max(
-                            SafetyMargin,
-                            furthestProjection - Vector3.Dot(nodeLocal, outwardLocal) + SafetyMargin);
+                    Vector3 cameraWorld = node.position + outwardWorld * offset;
+                    Vector3 cameraLocal = node.InverseTransformPoint(cameraWorld);
 
-                        Vector3 cameraWorld = node.position + outwardWorld * offset;
-                        Vector3 cameraLocal = node.InverseTransformPoint(cameraWorld);
-
-                        result.Add(new View(
-                            "Docking Port - " + part.partInfo.title,
-                            node,
-                            cameraLocal,
-                            Quaternion.identity));
-                    }
+                    result.Add(new View(
+                        "Docking Port - " + part.partInfo.title,
+                        node,
+                        cameraLocal,
+                        Quaternion.identity,
+                        false));
                 }
             }
 
-            // All three external views are placed beyond the complete visible/collider envelope.
-            // A fixed 0.50 m margin is deliberately independent of vessel size, so the same
-            // clearance applies to tiny probes and 5 m launch vehicles.
+            // KSP vessel-facing axes are X=starboard, Y=up, Z=forward. These positions
+            // are offsets from the live CoM and vessel reference frame, not vessel.transform.
             result.Add(new View(
                 "Front of Craft - Looking Forward",
-                activeVessel.transform,
+                null,
                 new Vector3(center.x, center.y, max.z + SafetyMargin),
-                Quaternion.LookRotation(Vector3.forward, Vector3.up)));
+                Quaternion.LookRotation(Vector3.forward, Vector3.up),
+                true));
 
             result.Add(new View(
                 "Aft of Craft - Looking Aft",
-                activeVessel.transform,
+                null,
                 new Vector3(center.x, center.y, min.z - SafetyMargin),
-                Quaternion.LookRotation(Vector3.back, Vector3.up)));
+                Quaternion.LookRotation(Vector3.back, Vector3.up),
+                true));
 
-            // Falcon 9 style booster/re-entry camera: mounted just outside the starboard hull,
-            // near the forward quarter of the stage, looking aft and slightly back toward the skin.
+            // Falcon 9 booster-style hull camera: starboard side, near the forward quarter,
+            // looking aft/down the booster toward the engine section.
             float boosterCameraZ = Mathf.Lerp(max.z, min.z, 0.18f);
             Vector3 boosterDirection = new Vector3(-0.20f, -0.08f, -1f).normalized;
-
             result.Add(new View(
                 "Booster Re-entry Camera - Hull Mounted, Looking Aft",
-                activeVessel.transform,
+                null,
                 new Vector3(max.x + SafetyMargin, center.y, boosterCameraZ),
-                Quaternion.LookRotation(boosterDirection, Vector3.up)));
+                Quaternion.LookRotation(boosterDirection, Vector3.up),
+                true));
 
             result.Add(new View(
                 "Side View - 90 Degrees Starboard - Looking Outward",
-                activeVessel.transform,
+                null,
                 new Vector3(max.x + SafetyMargin, center.y, center.z),
-                Quaternion.LookRotation(Vector3.right, Vector3.up)));
+                Quaternion.LookRotation(Vector3.right, Vector3.up),
+                true));
 
             Debug.Log(
-                "[VesselPOV] Bounds for " + activeVessel.vesselName +
-                ": " + width.ToString("F2") + " m wide, " +
-                length.ToString("F2") + " m long. External clearance: " +
-                SafetyMargin.ToString("F2") + " m.");
+                "[VesselPOV] Vessel frame for " + activeVessel.vesselName +
+                ": CoM=" + vesselOrigin.ToString("F1") +
+                ", bounds=" + width.ToString("F2") + " m wide x " +
+                length.ToString("F2") + " m long, clearance=" +
+                SafetyMargin.ToString("F2") + " m. Main body=" +
+                (activeVessel.mainBody != null ? activeVessel.mainBody.bodyName : "unknown") + ".");
 
             return result;
         }
@@ -391,21 +403,49 @@ namespace VesselPOV
             return Vector3.Dot(support, direction);
         }
 
+        private static Vector3 GetVesselWorldOrigin(Vessel activeVessel)
+        {
+            if (activeVessel == null)
+                return Vector3.zero;
+
+            // CoM follows the rendered loaded vessel through floating-origin/Krakensbane moves.
+            if (activeVessel.loaded)
+                return activeVessel.CoM;
+
+            Vector3d world = activeVessel.GetWorldPos3D();
+            return new Vector3((float)world.x, (float)world.y, (float)world.z);
+        }
+
+        private static Quaternion GetVesselFacingRotation(Vessel activeVessel)
+        {
+            if (activeVessel == null)
+                return Quaternion.identity;
+
+            // KSP ReferenceTransform axes differ from craft-facing camera axes.
+            // -90° around X yields +Z=fore, +Y=top, +X=starboard.
+            if (activeVessel.ReferenceTransform != null)
+                return activeVessel.ReferenceTransform.rotation * Quaternion.Euler(-90f, 0f, 0f);
+
+            if (activeVessel.transform != null)
+                return activeVessel.transform.rotation * Quaternion.Euler(-90f, 0f, 0f);
+
+            return Quaternion.identity;
+        }
+
         private bool TryGetVesselBounds(Vessel activeVessel, out Vector3 min, out Vector3 max)
         {
             min = Vector3.zero;
             max = Vector3.zero;
             bool hasBounds = false;
-            Transform vesselTransform = activeVessel.transform;
+            Quaternion inverseFrame = Quaternion.Inverse(GetVesselFacingRotation(activeVessel));
+            Vector3 vesselOrigin = GetVesselWorldOrigin(activeVessel);
 
             foreach (Part part in activeVessel.parts)
             {
                 if (part == null || part.State == PartStates.DEAD)
                     continue;
 
-                // Include actual visible model bounds, not effects such as smoke/trails.
                 Renderer[] renderers = part.GetComponentsInChildren<Renderer>(true);
-
                 foreach (Renderer renderer in renderers)
                 {
                     if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
@@ -417,23 +457,20 @@ namespace VesselPOV
                         rendererType == "LineRenderer")
                         continue;
 
-                    EncapsulateWorldBounds(renderer.bounds, vesselTransform, ref min, ref max, ref hasBounds);
+                    EncapsulateWorldBounds(renderer.bounds, vesselOrigin, inverseFrame, ref min, ref max, ref hasBounds);
                 }
 
-                // Colliders catch fairings, invisible physical shells, and model areas where
-                // render bounds alone may be too small. Trigger volumes are intentionally skipped.
                 Collider[] colliders = part.GetComponentsInChildren<Collider>(true);
-
                 foreach (Collider collider in colliders)
                 {
                     if (collider == null || !collider.enabled || collider.isTrigger ||
                         !collider.gameObject.activeInHierarchy)
                         continue;
 
-                    EncapsulateWorldBounds(collider.bounds, vesselTransform, ref min, ref max, ref hasBounds);
+                    EncapsulateWorldBounds(collider.bounds, vesselOrigin, inverseFrame, ref min, ref max, ref hasBounds);
                 }
 
-                Vector3 partPosition = vesselTransform.InverseTransformPoint(part.transform.position);
+                Vector3 partPosition = inverseFrame * (part.transform.position - vesselOrigin);
                 EncapsulatePoint(partPosition, ref min, ref max, ref hasBounds);
             }
 
@@ -442,7 +479,8 @@ namespace VesselPOV
 
         private static void EncapsulateWorldBounds(
             Bounds worldBounds,
-            Transform reference,
+            Vector3 worldOrigin,
+            Quaternion inverseFrame,
             ref Vector3 min,
             ref Vector3 max,
             ref bool initialized)
@@ -461,7 +499,7 @@ namespace VesselPOV
                             y == 0 ? bMin.y : bMax.y,
                             z == 0 ? bMin.z : bMax.z);
 
-                        Vector3 localCorner = reference.InverseTransformPoint(corner);
+                        Vector3 localCorner = inverseFrame * (corner - worldOrigin);
                         EncapsulatePoint(localCorner, ref min, ref max, ref initialized);
                     }
                 }
@@ -528,7 +566,7 @@ namespace VesselPOV
             {
                 index = (index + direction + views.Count) % views.Count;
 
-                if (views[index].Anchor != null)
+                if (views[index].VesselFrame || views[index].Anchor != null)
                 {
                     ApplyView();
                     return;
@@ -559,7 +597,8 @@ namespace VesselPOV
 
         private void ApplyView()
         {
-            if (camera == null || cameraParent == null || views.Count == 0 || views[index].Anchor == null)
+            if (camera == null || cameraParent == null || views.Count == 0 ||
+                (!views[index].VesselFrame && views[index].Anchor == null))
                 return;
 
             ApplyActiveCameraPose();
@@ -580,11 +619,27 @@ namespace VesselPOV
                 return;
 
             View view = views[index];
-            if (view.Anchor == null)
-                return;
+            Vector3 worldPosition;
+            Quaternion worldRotation;
 
-            Vector3 worldPosition = view.Anchor.TransformPoint(view.Position);
-            Quaternion worldRotation = view.Anchor.rotation * view.Rotation;
+            if (view.VesselFrame)
+            {
+                if (vessel == null)
+                    return;
+
+                Quaternion frame = GetVesselFacingRotation(vessel);
+                worldPosition = GetVesselWorldOrigin(vessel) + frame * view.Position;
+                worldRotation = frame * view.Rotation;
+            }
+            else
+            {
+                if (view.Anchor == null)
+                    return;
+
+                worldPosition = view.Anchor.TransformPoint(view.Position);
+                worldRotation = view.Anchor.rotation * view.Rotation;
+            }
+
             cameraParent.transform.SetPositionAndRotation(worldPosition, worldRotation);
 
             if (camera.transform.parent != cameraParent.transform)
@@ -677,12 +732,29 @@ namespace VesselPOV
                 }
             }
 
+            if (audioListenerObject != null && audioListenerObject.transform != null)
+            {
+                try
+                {
+                    audioListenerObject.transform.SetParent(oldAudioParent, false);
+                    audioListenerObject.transform.localPosition = oldAudioLocalPosition;
+                    audioListenerObject.transform.localRotation = oldAudioLocalRotation;
+                    audioListenerObject.transform.localScale = oldAudioLocalScale;
+                    audioListenerObject.SetActive(oldAudioActive);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning("[VesselPOV] Audio listener restore warning: " + ex);
+                }
+            }
+
             if (cameraParent != null)
             {
                 Destroy(cameraParent);
                 cameraParent = null;
             }
 
+            audioListenerObject = null;
             active = false;
             entering = false;
             vessel = null;
