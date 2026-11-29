@@ -11,15 +11,19 @@ namespace VesselPOV
         private const string LockId = "VesselPOV_CameraModeKeys";
         private const float SafetyMargin = 0.5f;
         private const float PovNearClip = 0.03f;
-        private const float ScrollStep = 0.1f;
+        private const float MinPovFov = 20f;
+        private const float MaxPovFov = 120f;
+        private const float FovPerWheelNotch = 4f;
 
         private FlightCamera camera;
+        private GameObject cameraParent;
         private Transform oldParent, oldTarget;
         private Vector3 oldPosition, oldScale;
         private Quaternion oldRotation;
-        private float oldFov, oldNear;
+        private float oldMainFov, oldFlightFov, oldNear;
+        private FlightCamera.Modes oldMode;
         private FlightCamera.TargetMode oldTargetMode;
-        private bool oldUpdate, active, entering, locked;
+        private bool oldUpdate, active, entering, locked, preCullRegistered;
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
@@ -31,6 +35,7 @@ namespace VesselPOV
             public Transform Anchor;
             public Vector3 Position;
             public Quaternion Rotation;
+            public float FieldOfView = 60f;
 
             public View(string name, Transform anchor, Vector3 position, Quaternion rotation)
             {
@@ -115,7 +120,12 @@ namespace VesselPOV
             }
 
             if (views.Count == 0 || views[index].Anchor == null)
+            {
                 Rebuild();
+                return;
+            }
+
+            ApplyActiveCameraPose();
         }
 
         private void OnDestroy()
@@ -238,19 +248,33 @@ namespace VesselPOV
             oldScale = camera.transform.localScale;
             oldTarget = camera.Target;
             oldTargetMode = camera.targetMode;
-            oldFov = camera.mainCamera.fieldOfView;
+            oldMode = camera.mode;
+            oldFlightFov = camera.FieldOfView;
+            oldMainFov = camera.mainCamera.fieldOfView;
             oldNear = camera.mainCamera.nearClipPlane;
             oldUpdate = camera.updateActive;
 
+            // Do not parent FlightCamera directly to the vessel/part hierarchy.
+            // KSP camera mods commonly use a neutral parent and move that parent instead.
+            cameraParent = new GameObject("VesselPOV.CameraParent");
+            cameraParent.transform.SetPositionAndRotation(camera.transform.position, camera.transform.rotation);
+
             camera.SetTargetNone();
+            camera.mode = FlightCamera.Modes.FREE;
+            camera.transform.SetParent(cameraParent.transform, false);
+            camera.transform.localPosition = Vector3.zero;
+            camera.transform.localRotation = Quaternion.identity;
+            camera.transform.localScale = Vector3.one;
             camera.DeactivateUpdate();
 
             views.Clear();
             views.AddRange(built);
             index = 0;
             active = true;
-            scrollAccumulator = 0f;
             ApplyView();
+
+            Camera.onPreCull += OnCameraPreCull;
+            preCullRegistered = true;
         }
 
         private List<View> BuildViews(Vessel activeVessel)
@@ -469,27 +493,23 @@ namespace VesselPOV
         private void HandleAltScroll()
         {
             bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-
-            if (!altHeld)
-            {
-                scrollAccumulator = 0f;
+            if (!altHeld || !active || views.Count == 0)
                 return;
-            }
 
-            scrollAccumulator += Input.GetAxis("Mouse ScrollWheel");
+            float wheel = Input.GetAxis("Mouse ScrollWheel");
+            if (Mathf.Abs(wheel) < 0.001f)
+                return;
 
-            int safetyCounter = 0;
-            while (scrollAccumulator >= ScrollStep && safetyCounter++ < 8)
-            {
-                NextView();
-                scrollAccumulator -= ScrollStep;
-            }
+            // Alt + wheel adjusts the current view's FOV only; it never changes the POV index.
+            // Wheel up narrows the FOV (zooms in), wheel down widens it.
+            View view = views[index];
+            view.FieldOfView = Mathf.Clamp(
+                view.FieldOfView - wheel * FovPerWheelNotch * 10f,
+                MinPovFov,
+                MaxPovFov);
 
-            while (scrollAccumulator <= -ScrollStep && safetyCounter++ < 8)
-            {
-                PreviousView();
-                scrollAccumulator += ScrollStep;
-            }
+            ApplyFieldOfView(view);
+            Message("POV FOV: " + view.FieldOfView.ToString("F0") + "°");
         }
 
         private void NextView()
@@ -542,26 +562,80 @@ namespace VesselPOV
 
         private void ApplyView()
         {
-            if (camera == null || views.Count == 0 || views[index].Anchor == null)
+            if (camera == null || cameraParent == null || views.Count == 0 || views[index].Anchor == null)
                 return;
 
-            View view = views[index];
-
-            camera.transform.SetParent(view.Anchor, false);
-            camera.transform.localPosition = view.Position;
-            camera.transform.localRotation = view.Rotation;
-            camera.transform.localScale = Vector3.one;
-            camera.SetFoV(60f);
+            ApplyActiveCameraPose();
+            ApplyFieldOfView(views[index]);
 
             if (camera.mainCamera != null)
                 camera.mainCamera.nearClipPlane = PovNearClip;
 
-            Message("POV: " + view.Name + " (" + (index + 1) + "/" + views.Count + ")");
+            Message("POV: " + views[index].Name + " (" + (index + 1) + "/" + views.Count + ")");
+        }
+
+        // FlightCamera stays at local identity under an independent parent object.
+        // The parent follows the selected vessel/part anchor, avoiding direct parenting
+        // of the camera rig into animated/physics-driven part hierarchies.
+        private void ApplyActiveCameraPose()
+        {
+            if (!active || camera == null || cameraParent == null || views.Count == 0)
+                return;
+
+            View view = views[index];
+            if (view.Anchor == null)
+                return;
+
+            Vector3 worldPosition = view.Anchor.TransformPoint(view.Position);
+            Quaternion worldRotation = view.Anchor.rotation * view.Rotation;
+            cameraParent.transform.SetPositionAndRotation(worldPosition, worldRotation);
+
+            if (camera.transform.parent != cameraParent.transform)
+            {
+                Debug.LogWarning("[VesselPOV] FlightCamera parent was changed externally; restoring VesselPOV camera parent.");
+                camera.transform.SetParent(cameraParent.transform, false);
+            }
+
+            camera.transform.localPosition = Vector3.zero;
+            camera.transform.localRotation = Quaternion.identity;
+            camera.transform.localScale = Vector3.one;
+
+            if (camera.Target != null)
+                camera.SetTargetNone();
+
+            camera.DeactivateUpdate();
+        }
+
+        // Re-apply the pose immediately before the owned FlightCamera renders. This catches
+        // late floating-origin/Krakensbane transform corrections that happen after LateUpdate.
+        private void OnCameraPreCull(Camera renderingCamera)
+        {
+            if (!active || camera == null || camera.mainCamera == null || renderingCamera != camera.mainCamera)
+                return;
+
+            ApplyActiveCameraPose();
+        }
+
+        private void ApplyFieldOfView(View view)
+        {
+            if (camera == null || view == null)
+                return;
+
+            float fov = Mathf.Clamp(view.FieldOfView, MinPovFov, MaxPovFov);
+            view.FieldOfView = fov;
+            camera.FieldOfView = fov;
+            camera.SetFoV(fov);
         }
 
         private void StopPov()
         {
-            if (!active && camera == null)
+            if (preCullRegistered)
+            {
+                Camera.onPreCull -= OnCameraPreCull;
+                preCullRegistered = false;
+            }
+
+            if (!active && camera == null && cameraParent == null)
                 return;
 
             FlightCamera flightCamera = camera != null ? camera : FlightCamera.fetch;
@@ -572,11 +646,15 @@ namespace VesselPOV
                 {
                     flightCamera.SetTargetNone();
                     flightCamera.DeactivateUpdate();
+
+                    // Reattach to the exact stock parent and restore its local pose.
                     flightCamera.transform.SetParent(oldParent, false);
                     flightCamera.transform.localPosition = oldPosition;
                     flightCamera.transform.localRotation = oldRotation;
                     flightCamera.transform.localScale = oldScale;
-                    flightCamera.SetFoV(oldFov);
+                    flightCamera.mode = oldMode;
+                    flightCamera.FieldOfView = oldFlightFov;
+                    flightCamera.SetFoV(oldMainFov);
 
                     if (flightCamera.mainCamera != null)
                         flightCamera.mainCamera.nearClipPlane = oldNear;
@@ -602,13 +680,18 @@ namespace VesselPOV
                 }
             }
 
+            if (cameraParent != null)
+            {
+                Destroy(cameraParent);
+                cameraParent = null;
+            }
+
             active = false;
             entering = false;
             vessel = null;
             camera = null;
             views.Clear();
             index = 0;
-            scrollAccumulator = 0f;
         }
 
         private static void Message(string text)
