@@ -1,0 +1,14 @@
+VesselPOV for Kerbal Space Program 1.12.5
+
+Installation:
+1. Close Kerbal Space Program.
+2. Extract this package into the root Kerbal Space Program folder.
+3. Confirm the plugin is located at:
+   GameData/VesselPOV/Plugins/VesselPOV.dll
+4. Start KSP 1.12.5 and load a vessel in Flight.
+
+No new parts, ModuleManager patches, or additional runtime dependencies are installed.
+Controls: C cycles stock exterior / stock IVA / VesselPOV; V cycles VesselPOV views.
+
+This package is built against the KSP 1.12.5 reference assemblies. Breaking Ground
+and Making History do not require separate installation steps for this mod.
