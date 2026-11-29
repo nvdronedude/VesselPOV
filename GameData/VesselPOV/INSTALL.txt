@@ -1,4 +1,4 @@
-VesselPOV 0.1.3 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.4 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close Kerbal Space Program.
@@ -8,14 +8,18 @@ Installation:
 4. Start KSP 1.12.5 and load a vessel in Flight.
 
 Controls:
-- The mod uses the current KSP Camera Mode binding (default C) to cycle stock exterior -> stock IVA / FreeIVA -> VesselPOV -> stock exterior.
-- The mod uses the current KSP Camera Next binding (default V) to cycle POVs. Outside VesselPOV, stock Camera Next behaviour is retained.
-- Hold Alt and use the mouse wheel to change the current POV's field of view. This does not switch views. Each view retains its own FOV (20°-120°, default 60°).
+- The current KSP Camera Mode binding (default C) enters stock IVA from stock exterior, enters VesselPOV from IVA, and exits VesselPOV to stock exterior.
+- The current KSP Camera Next binding (default V) cycles POVs only while VesselPOV is active. Outside POV, KSP handles its native V perspective cycle.
+- Hold Alt and use the mouse wheel to change the current POV FOV (20°-120°, default 60°). This does not switch views.
 
-Camera stability and clearance:
+Coordinate frame and RSS:
+- Vessel POV positions use the live Vessel.CoM plus the KSP ReferenceTransform corrected to craft axes.
+- No Kerbin/Earth radius or planetary-origin assumptions are used. RSS/custom planet systems use the same KSP vessel coordinates.
+- The stock FlightCamera audio listener follows the POV rig and is restored when exiting.
+
+Camera clearance:
 - Front, aft, side and booster views use a 0.50 m margin outside the vessel's measured visible/collider bounds.
 - Docking cameras look outward along the docking node's local +Z / forward axis.
 - The booster re-entry view is mounted outside the hull and points aft toward the engine section.
-- FlightCamera is attached to a neutral standalone parent; the parent is moved in world space while the camera remains at local identity.
 
-No new parts, PartModules, ModuleManager patches, or additional runtime dependencies are installed. Breaking Ground and Making History require no separate installation steps.
+No new parts, PartModules, ModuleManager patches, or additional runtime dependencies are installed. Breaking Ground and Making History require no separate setup.
