@@ -15,6 +15,7 @@
 - [ ] Narrow FOV (20°) remains visible and does not flicker.
 - [ ] Check that the selected camera retains its stock near clip distance.
 - [ ] Check for flicker during acceleration, atmospheric flight, and re-entry.
+- [ ] Check KSP.log diagnostic line for camera position, CoM, distance, FOV and clip distances.
 
 ## Tracking, audio and positioning
 - [ ] Front, aft, side and booster views follow the vessel during launch and while rotating.
