@@ -27,6 +27,9 @@ namespace VesselPOV
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
+        private float manualOrbitYaw;
+        private float manualOrbitPitch;
+        private bool manualOrbitActive;
 
         private sealed class View
         {
@@ -76,22 +79,29 @@ namespace VesselPOV
 
             if (cameraModePressed)
             {
-                CycleCamera();
+                // In stock exterior KSP owns C and enters IVA normally. The mod only
+                // handles IVA -> POV and POV -> stock exterior.
+                CameraManager manager = CameraManager.Instance;
+                if (active || (manager != null &&
+                    (manager.currentCameraMode == CameraManager.CameraMode.IVA ||
+                     manager.currentCameraMode == CameraManager.CameraMode.Internal)))
+                    CycleCamera();
+
                 return;
             }
 
-            // Do not consume Camera Next outside VesselPOV: KSP must own stock V cycling.
-            if (active)
-            {
-                bool cameraNextPressed = GameSettings.CAMERA_NEXT != null
-                    ? GameSettings.CAMERA_NEXT.GetKeyDown(true)
-                    : Input.GetKeyDown(KeyCode.V);
+            if (!active)
+                return;
 
-                if (cameraNextPressed)
-                    NextView();
+            bool cameraNextPressed = GameSettings.CAMERA_NEXT != null
+                ? GameSettings.CAMERA_NEXT.GetKeyDown(true)
+                : Input.GetKeyDown(KeyCode.V);
 
-                HandleAltScroll();
-            }
+            if (cameraNextPressed)
+                NextView();
+
+            HandleAltScroll();
+            HandleManualOrbitInput();
         }
 
         private void LateUpdate()
@@ -161,29 +171,12 @@ namespace VesselPOV
             if (manager == null)
                 return;
 
+            // Let KSP's stock camera system handle external -> IVA. It owns cockpit
+            // choice, active crew selection, and FreeIVA integration.
             if (manager.currentCameraMode == CameraManager.CameraMode.IVA ||
                 manager.currentCameraMode == CameraManager.CameraMode.Internal)
             {
                 BeginPov();
-                return;
-            }
-
-            if (manager.currentCameraMode == CameraManager.CameraMode.Flight ||
-                manager.currentCameraMode == CameraManager.CameraMode.External)
-            {
-                // A short lock suppresses only this transition keypress. UpdateLock()
-                // releases it on the next frame, leaving stock IVA controls untouched.
-                InputLockManager.SetControlLock(ControlTypes.CAMERAMODES, LockId);
-                locked = true;
-
-                if (manager.SetCameraIVA())
-                    Message("Camera: Interior (stock / FreeIVA)");
-                else
-                {
-                    InputLockManager.RemoveControlLock(LockId);
-                    locked = false;
-                    BeginPov();
-                }
             }
         }
 
@@ -261,20 +254,27 @@ namespace VesselPOV
                 oldAudioActive = audioListenerObject.activeSelf;
             }
 
+            Vector3 cameraWorldPosition = camera.transform.position;
+            Quaternion cameraWorldRotation = camera.transform.rotation;
+            Vector3 vesselWorldOrigin = GetVesselWorldOrigin(target);
+
+            // Match Camera Tools Continued: parent at vessel CoM, camera position in local offset.
             cameraParent = new GameObject("VesselPOV.CameraParent");
-            cameraParent.transform.SetPositionAndRotation(camera.transform.position, camera.transform.rotation);
+            cameraParent.transform.SetPositionAndRotation(vesselWorldOrigin, cameraWorldRotation);
 
             camera.SetTargetNone();
-            camera.mode = FlightCamera.Modes.FREE;
+            // Preserve FlightCamera.mode. Camera Tools Continued deactivates Update()
+            // without forcing FREE, retaining KSP's camera configuration.
             camera.transform.SetParent(cameraParent.transform, false);
-            camera.transform.localPosition = Vector3.zero;
+            camera.transform.localPosition = cameraParent.transform.InverseTransformPoint(cameraWorldPosition);
             camera.transform.localRotation = Quaternion.identity;
             camera.transform.localScale = Vector3.one;
             camera.DeactivateUpdate();
 
             if (audioListenerObject != null && audioListenerObject.transform != camera.transform)
             {
-                audioListenerObject.transform.SetParent(cameraParent.transform, false);
+                // Follow the camera's local offset, not the CoM parent.
+                audioListenerObject.transform.SetParent(camera.transform, false);
                 audioListenerObject.transform.localPosition = Vector3.zero;
                 audioListenerObject.transform.localRotation = Quaternion.identity;
                 audioListenerObject.transform.localScale = Vector3.one;
@@ -284,6 +284,9 @@ namespace VesselPOV
             views.Clear();
             views.AddRange(built);
             index = 0;
+            manualOrbitYaw = 0f;
+            manualOrbitPitch = 0f;
+            manualOrbitActive = false;
             active = true;
             ApplyView();
 
@@ -543,6 +546,9 @@ namespace VesselPOV
             // Alt + wheel adjusts the current view's FOV only; it never changes the POV index.
             // Wheel up narrows the FOV (zooms in), wheel down widens it.
             View view = views[index];
+            manualOrbitYaw = 0f;
+            manualOrbitPitch = 0f;
+            manualOrbitActive = false;
             view.FieldOfView = Mathf.Clamp(
                 view.FieldOfView - wheel * FovPerWheelNotch * 10f,
                 MinPovFov,
@@ -550,6 +556,66 @@ namespace VesselPOV
 
             ApplyFieldOfView(view);
             Message("POV FOV: " + view.FieldOfView.ToString("F0") + "°");
+        }
+
+        private void HandleManualOrbitInput()
+        {
+            if (!active || camera == null || vessel == null || views.Count == 0)
+                return;
+
+            float sensitivity = Mathf.Max(0.001f, camera.orbitSensitivity);
+
+            // Stock KSP middle-mouse drag.
+            if (Input.GetMouseButton(2))
+            {
+                manualOrbitYaw += Input.GetAxis("Mouse X") * sensitivity * 0.5f;
+                manualOrbitPitch -= Input.GetAxis("Mouse Y") * sensitivity * 0.5f;
+                manualOrbitActive = true;
+            }
+
+            // Respect the player's configured stock camera-orbit keys.
+            float keyStep = Time.unscaledDeltaTime;
+            if (GameSettings.CAMERA_ORBIT_LEFT.GetKey())
+            {
+                manualOrbitYaw += keyStep;
+                manualOrbitActive = true;
+            }
+            if (GameSettings.CAMERA_ORBIT_RIGHT.GetKey())
+            {
+                manualOrbitYaw -= keyStep;
+                manualOrbitActive = true;
+            }
+            if (GameSettings.CAMERA_ORBIT_UP.GetKey())
+            {
+                manualOrbitPitch += keyStep;
+                manualOrbitActive = true;
+            }
+            if (GameSettings.CAMERA_ORBIT_DOWN.GetKey())
+            {
+                manualOrbitPitch -= keyStep;
+                manualOrbitActive = true;
+            }
+
+            // Respect configured controller/axis bindings too.
+            float headingAxis = GameSettings.AXIS_CAMERA_HDG != null
+                ? GameSettings.AXIS_CAMERA_HDG.GetAxis()
+                : 0f;
+            float pitchAxis = GameSettings.AXIS_CAMERA_PITCH != null
+                ? GameSettings.AXIS_CAMERA_PITCH.GetAxis()
+                : 0f;
+
+            if (Mathf.Abs(headingAxis) > 0.001f || Mathf.Abs(pitchAxis) > 0.001f)
+            {
+                manualOrbitYaw += headingAxis * sensitivity;
+                manualOrbitPitch -= pitchAxis * sensitivity;
+                manualOrbitActive = true;
+            }
+
+            manualOrbitPitch = Mathf.Clamp(
+                manualOrbitPitch,
+                -85f * Mathf.Deg2Rad,
+                85f * Mathf.Deg2Rad);
+            manualOrbitYaw = Mathf.Repeat(manualOrbitYaw + Mathf.PI, Mathf.PI * 2f) - Mathf.PI;
         }
 
         private void NextView()
@@ -633,49 +699,72 @@ namespace VesselPOV
         // of the camera rig into animated/physics-driven part hierarchies.
         private void ApplyActiveCameraPose()
         {
-            if (!active || camera == null || cameraParent == null || views.Count == 0)
+            if (!active || camera == null || cameraParent == null || views.Count == 0 || vessel == null)
                 return;
 
             View view = views[index];
-            Vector3 worldPosition;
-            Quaternion worldRotation;
+            Vector3 vesselOrigin = GetVesselWorldOrigin(vessel);
+            Vector3 baseWorldPosition;
+            Quaternion baseWorldRotation;
 
             if (view.VesselFrame)
             {
-                if (vessel == null)
-                    return;
-
                 Quaternion frame = GetVesselFacingRotation(vessel);
-                worldPosition = GetVesselWorldOrigin(vessel) + frame * view.Position;
-                worldRotation = frame * view.Rotation;
+                baseWorldPosition = vesselOrigin + frame * view.Position;
+                baseWorldRotation = frame * view.Rotation;
             }
             else
             {
                 if (view.Anchor == null)
                     return;
 
-                worldPosition = view.Anchor.TransformPoint(view.Position);
-                worldRotation = view.Anchor.rotation * view.Rotation;
+                baseWorldPosition = view.Anchor.TransformPoint(view.Position);
+                baseWorldRotation = view.Anchor.rotation * view.Rotation;
             }
 
-            cameraParent.transform.SetPositionAndRotation(worldPosition, worldRotation);
+            Vector3 worldPosition = baseWorldPosition;
+            Quaternion worldRotation = baseWorldRotation;
+
+            if (manualOrbitActive)
+            {
+                // Orbit around CoM at the original radius and look back at the craft.
+                Quaternion frame = GetVesselFacingRotation(vessel);
+                Quaternion localOrbit = Quaternion.Euler(
+                    -manualOrbitPitch * Mathf.Rad2Deg,
+                    manualOrbitYaw * Mathf.Rad2Deg,
+                    0f);
+                Quaternion worldOrbit = frame * localOrbit * Quaternion.Inverse(frame);
+
+                worldPosition = vesselOrigin + worldOrbit * (baseWorldPosition - vesselOrigin);
+
+                Vector3 lookDirection = vesselOrigin - worldPosition;
+                Vector3 upDirection = vessel.up.sqrMagnitude > 0.001f
+                    ? vessel.up.normalized
+                    : frame * Vector3.up;
+
+                if (lookDirection.sqrMagnitude > 0.001f)
+                    worldRotation = Quaternion.LookRotation(lookDirection.normalized, upDirection);
+            }
+
+            // Camera Tools Continued keeps the rig origin at vessel CoM and the actual
+            // camera as a local offset beneath it. This avoids a camera parent far from CoM.
+            cameraParent.transform.SetPositionAndRotation(vesselOrigin, worldRotation);
+            camera.transform.localPosition = cameraParent.transform.InverseTransformPoint(worldPosition);
+            camera.transform.localRotation = Quaternion.identity;
+            camera.transform.localScale = Vector3.one;
 
             if (camera.transform.parent != cameraParent.transform)
             {
                 Debug.LogWarning("[VesselPOV] FlightCamera parent was changed externally; restoring VesselPOV camera parent.");
                 camera.transform.SetParent(cameraParent.transform, false);
+                camera.transform.localPosition = cameraParent.transform.InverseTransformPoint(worldPosition);
+                camera.transform.localRotation = Quaternion.identity;
             }
-
-            camera.transform.localPosition = Vector3.zero;
-            camera.transform.localRotation = Quaternion.identity;
-            camera.transform.localScale = Vector3.one;
 
             if (camera.Target != null)
                 camera.SetTargetNone();
         }
 
-        // Re-apply the pose immediately before the owned FlightCamera renders. This catches
-        // late floating-origin/Krakensbane transform corrections that happen after LateUpdate.
         private void UpdateCameraPoseAfterKSP()
         {
             if (!active || !timingRegistered || HighLogic.LoadedScene != GameScenes.FLIGHT ||
@@ -777,6 +866,9 @@ namespace VesselPOV
             }
 
             audioListenerObject = null;
+            manualOrbitYaw = 0f;
+            manualOrbitPitch = 0f;
+            manualOrbitActive = false;
             active = false;
             entering = false;
             vessel = null;
