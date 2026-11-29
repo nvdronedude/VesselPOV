@@ -293,11 +293,28 @@ namespace VesselPOV
 
                     if (node != null)
                     {
+                        // KSP docking transforms face along their local +Z / blue axis.
+                        // Use the node's actual world forward (not its local up axis).
+                        Vector3 outwardWorld = node.forward.normalized;
+                        Vector3 outwardLocal = activeVessel.transform.InverseTransformDirection(outwardWorld).normalized;
+                        Vector3 nodeLocal = activeVessel.transform.InverseTransformPoint(node.position);
+
+                        // Place the camera beyond the furthest point of the whole vessel along
+                        // this docking axis, then add the 0.50 m clearance. This avoids clipping
+                        // even when a port transform sits slightly inside a custom part's mesh.
+                        float furthestProjection = GetMaxProjection(min, max, outwardLocal);
+                        float offset = Mathf.Max(
+                            SafetyMargin,
+                            furthestProjection - Vector3.Dot(nodeLocal, outwardLocal) + SafetyMargin);
+
+                        Vector3 cameraWorld = node.position + outwardWorld * offset;
+                        Vector3 cameraLocal = node.InverseTransformPoint(cameraWorld);
+
                         result.Add(new View(
                             "Docking Port - " + part.partInfo.title,
                             node,
-                            new Vector3(0f, SafetyMargin, 0f),
-                            Quaternion.LookRotation(Vector3.up, Vector3.forward)));
+                            cameraLocal,
+                            Quaternion.identity));
                     }
                 }
             }
@@ -341,6 +358,16 @@ namespace VesselPOV
                 SafetyMargin.ToString("F2") + " m.");
 
             return result;
+        }
+
+        private static float GetMaxProjection(Vector3 min, Vector3 max, Vector3 direction)
+        {
+            Vector3 support = new Vector3(
+                direction.x >= 0f ? max.x : min.x,
+                direction.y >= 0f ? max.y : min.y,
+                direction.z >= 0f ? max.z : min.z);
+
+            return Vector3.Dot(support, direction);
         }
 
         private bool TryGetVesselBounds(Vessel activeVessel, out Vector3 min, out Vector3 max)
