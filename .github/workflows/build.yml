@@ -1,0 +1,62 @@
+name: Build VesselPOV (KSP 1.12.5)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile and package GameData
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Download KSP 1.12.5 reference assemblies
+        shell: bash
+        env:
+          KSP_REFERENCE_ZIP_URL: https://github.com/KSPModdingLibs/KSPLibs/raw/main/KSP-1.12.5.zip
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ksp-reference"
+          curl --fail --location --silent --show-error "$KSP_REFERENCE_ZIP_URL" --output "$RUNNER_TEMP/ksp-1.12.5-reference.zip"
+          unzip -q "$RUNNER_TEMP/ksp-1.12.5-reference.zip" -d "$RUNNER_TEMP/ksp-reference"
+          assembly_csharp="$(find "$RUNNER_TEMP/ksp-reference" -type f -iname 'Assembly-CSharp.dll' -print -quit)"
+          if [[ -z "$assembly_csharp" ]]; then echo 'Assembly-CSharp.dll missing' >&2; exit 1; fi
+          managed_dir="$(dirname "$assembly_csharp")"
+          for assembly in Assembly-CSharp.dll UnityEngine.CoreModule.dll UnityEngine.InputLegacyModule.dll; do
+            test -f "$managed_dir/$assembly" || { echo "Missing $assembly" >&2; exit 1; }
+          done
+          echo "KSP_MANAGED_DIR=$managed_dir" >> "$GITHUB_ENV"
+      - name: Restore NuGet packages
+        run: dotnet restore VesselPOV.csproj --verbosity minimal
+      - name: Compile against KSP 1.12.5
+        run: |
+          set -euo pipefail
+          dotnet build VesselPOV.csproj --configuration Release --no-restore --verbosity minimal -p:KspManagedDir="$KSP_MANAGED_DIR"
+          test -s GameData/VesselPOV/Plugins/VesselPOV.dll
+      - name: Create installable GameData ZIP
+        run: |
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          bash scripts/package-gamedata.sh "$VERSION" "$RUNNER_TEMP/VesselPOV-v${VERSION}-KSP-1.12.5-GameData.zip"
+      - name: Upload GameData ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: VesselPOV-GameData-KSP-1.12.5
+          path: ${{ runner.temp }}/VesselPOV-v*-KSP-1.12.5-GameData.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
