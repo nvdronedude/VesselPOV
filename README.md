@@ -25,6 +25,8 @@ Part-free camera plugin for Kerbal Space Program 1.12.5.
 The current source and documentation are licensed under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)**. See [LICENSE](LICENSE) for the full legal code. Earlier releases distributed under MIT retain their original license grant.
 
 ## Camera implementation
+
+VesselPOV isolates its C-key lock to the `CAMERA_MODE` binding with a private input-mask bit. It does not lock the shared `CAMERAMODES` group, so KSP's separate `CAMERA_NEXT` binding (V by default) remains available for stock exterior perspective cycling and IVA crew switching.
 VesselPOV uses the existing KSP `FlightCamera`. It reparents that camera directly to existing vessel/reference or docking-node transforms and sets the camera's local position and rotation, following the simple part-camera approach used by Hullcam VDS Continued. It does not create another Unity Camera, camera-parent GameObject, RenderTexture, video stream, parts, PartModules, craft edits or ModuleManager patches.
 
 External positions use KSP's maintained `Vessel.vesselSize` bounds instead of collecting every renderer and collider in every part. The camera follows its selected transform automatically; no per-frame world-space parent repositioning or extra Krakensbane callback is required. The stock audio listener remains in its normal child-of-main-camera hierarchy.
