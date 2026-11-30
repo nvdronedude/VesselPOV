@@ -1,11 +1,16 @@
 # Changelog
 
+## 0.1.8
+- Replaced the independent camera-parent/world-space rig with Hullcam-style direct parenting of the existing FlightCamera to an existing part, docking-node, or vessel reference transform.
+- Removed the per-frame world-space repositioning and BetterLateThanNever camera callback. The selected transform now carries the camera naturally with the vessel.
+- Removed per-part renderer/collider scans. External camera offsets use KSP's maintained Vessel.vesselSize bounds and a projected support distance plus a 0.50 m margin.
+- Middle-mouse drag now rotates the view in place without moving the camera position. Configured camera orbit keys and heading/pitch axes are also supported.
+- Changed IVA entry handling: KSP owns exterior-to-IVA; VesselPOV ignores the same keypress that triggered the IVA transition and only handles a new Camera Mode press from an already-active IVA.
+- Preserved the native FlightCamera mode, FOV/near clip restoration, and stock audio listener hierarchy.
+
 ## 0.1.7
-- Reworked the FlightCamera rig to match Camera Tools Continued's CoM-centred parent/local camera-offset model.
-- Preserve the original FlightCamera mode instead of forcing FREE.
-- Stock KSP now owns stock exterior C -> IVA, retaining native cockpit selection, IVA view cycling and FreeIVA handling.
-- VesselPOV handles C only for IVA -> POV and POV -> exterior transitions.
-- Added KSP-style middle-mouse drag to orbit around the active vessel, looking back at the craft at the original camera radius.
-- Added configured Camera Orbit arrow bindings and configured camera heading/pitch axes for custom key/controller bindings.
-- Orbit offsets reset on each POV switch and on exit to stock camera.
-- AudioListener follows the FlightCamera transform rather than the CoM parent.
+- CoM-centred parent and manual orbit prototype.
+- Stock exterior-to-IVA input delegation.
+
+## 0.1.6
+- Added KSP BetterLateThanNever update and diagnostics.
