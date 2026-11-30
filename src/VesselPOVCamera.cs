@@ -46,7 +46,6 @@ namespace VesselPOV
         private Component monochromeVolume;
         private UnityEngine.Object monochromeProfile;
         private GameObject monochromeVolumeObject;
-        private Camera monochromeRenderCamera;
         private static bool monochromeWarningShown;
 
         private enum OverlayPreset
@@ -850,7 +849,6 @@ namespace VesselPOV
                 monochromeVolumeObject = volumeObject;
                 monochromeVolume = volume;
                 monochromeProfile = profile;
-                monochromeRenderCamera = renderCamera;
                 return true;
             }
             catch (Exception ex)
@@ -898,7 +896,6 @@ namespace VesselPOV
             monochromeVolumeObject = null;
             monochromeVolume = null;
             monochromeProfile = null;
-            monochromeRenderCamera = null;
         }
 
         private void RefreshOverlayTelemetry()
