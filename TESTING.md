@@ -2,32 +2,35 @@
 
 ## Stock and IVA controls
 - [ ] Stock exterior C enters IVA using native KSP handling.
+- [ ] The same keypress does not immediately switch from IVA to POV.
+- [ ] A new C press while IVA is already active enters VesselPOV.
 - [ ] Stock IVA can switch between crew members and internal views.
-- [ ] C from IVA enters VesselPOV.
 - [ ] C from VesselPOV returns to stock exterior.
 - [ ] V cycles stock camera perspectives in normal exterior view.
 - [ ] V cycles VesselPOV views while VesselPOV is active.
 - [ ] Remap Camera Mode and Camera Next; confirm the mod follows the remapped keys.
 
-## Free-look / positioning diagnostics
-- [ ] Hold middle mouse and move mouse: camera orbits around the vessel and looks back at it.
+## Direct-parent camera rendering
+- [ ] Verify the vessel and planets are visible in every camera view (not only the skybox).
+- [ ] Check for black/flickering frames during launch, rotation, high orbit and re-entry.
+- [ ] Check engine/spatial audio follows the camera.
+- [ ] Verify the current FlightCamera is attached to the selected existing part/reference/docking-node transform.
+- [ ] Confirm leaving POV restores the original parent, local transform, FOV, near clip and update state.
+
+## Look, FOV and positioning
+- [ ] Hold middle mouse and move the mouse: camera rotates in place without translating.
 - [ ] Configured Camera Orbit keys and Camera Heading/Pitch axes also rotate the view.
 - [ ] Remap orbit keys/controller axes and confirm custom bindings work.
-- [ ] Orbit resets when changing POV, exiting to stock and re-entering POV.
-- [ ] Inspect whether the vessel is visible from every selected view and whether the black/flicker symptom changes.
+- [ ] Look rotation resets when changing POV, exiting and re-entering POV.
+- [ ] Alt + wheel changes FOV without changing the selected view.
+- [ ] Docking cameras look outward along blue/+Z, with 0.50 m offset.
+- [ ] Front, aft and side camera positions clear the KSP vessel bounds.
+- [ ] Test the booster re-entry view against a Falcon 9-style first-stage profile.
 
-## FOV and rendering
-- [ ] Alt + wheel changes FOV without changing view.
-- [ ] Wide (120°) and narrow (20°) FOV remain rendered.
-- [ ] Camera follows the craft during launch, rotation and re-entry without flicker.
-- [ ] KSP stock near clip distance is preserved.
-
-## Scale, audio and planetary systems
-- [ ] Engine/atmospheric audio follows the camera.
-- [ ] Test 0.625 m / 1.25 m probe, 2.5 m rocket, and 5 m diameter rocket.
-- [ ] Docking cameras look outward along blue/+Z axis.
+## Performance and compatibility
+- [ ] Compare FPS with VesselPOV inactive/active on a large station.
+- [ ] Test a 0.625 m / 1.25 m probe, 2.5 m rocket, and 5 m diameter rocket.
 - [ ] Test stock Kerbol and RSS/RO or another planetary system replacement.
-- [ ] Test floating-origin shifts and high orbital speed.
 - [ ] Test map view, vessel switching, staging, docking and scene changes.
 - [ ] Repeat with Breaking Ground and Making History installed.
 
