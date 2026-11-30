@@ -24,6 +24,8 @@ namespace VesselPOV
         private FlightCamera.Modes oldMode;
         private bool oldUpdateActive;
         private bool active, entering, locked;
+        private ulong originalCameraNextLockMask;
+        private bool cameraNextLockMaskCaptured;
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
@@ -100,6 +102,8 @@ namespace VesselPOV
                 InputLockManager.RemoveControlLock(LockId);
                 locked = false;
             }
+
+            SetCameraNextPassThrough(false);
         }
 
         private static bool IsIvaMode(CameraManager.CameraMode mode)
@@ -284,6 +288,33 @@ namespace VesselPOV
                 InputLockManager.RemoveControlLock(LockId);
                 locked = false;
             }
+
+            // CAMERAMODES is a group lock shared by both C and V. While KSP is
+            // displaying a stock view, let its CAMERA_NEXT binding bypass only
+            // this one group bit, so stock perspective/IVA-crew switching still
+            // works. During POV/entry, restore the original mask: V is then
+            // consumed by VesselPOV to cycle its own views.
+            SetCameraNextPassThrough(wantLock && !active && !entering);
+        }
+
+        private void SetCameraNextPassThrough(bool allowStockCameraNext)
+        {
+            KeyBinding cameraNext = GameSettings.CAMERA_NEXT;
+            if (cameraNext == null)
+                return;
+
+            if (!cameraNextLockMaskCaptured)
+            {
+                originalCameraNextLockMask = cameraNext.inputLockMask;
+                cameraNextLockMaskCaptured = true;
+            }
+
+            ulong desiredMask = originalCameraNextLockMask;
+            if (allowStockCameraNext)
+                desiredMask &= ~((ulong)ControlTypes.CAMERAMODES);
+
+            if (cameraNext.inputLockMask != desiredMask)
+                cameraNext.inputLockMask = desiredMask;
         }
 
         private void BeginPov()
@@ -295,13 +326,14 @@ namespace VesselPOV
             if (CameraManager.Instance == null)
                 return;
 
+            entering = true;
             InputLockManager.SetControlLock(ControlTypes.CAMERAMODES, LockId);
             locked = true;
+            SetCameraNextPassThrough(false);
 
             if (CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight)
                 CameraManager.Instance.SetCameraFlight();
 
-            entering = true;
             StartCoroutine(EnterAfterSwitch(vessel));
         }
 
