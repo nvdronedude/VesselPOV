@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 namespace VesselPOV
@@ -40,6 +41,14 @@ namespace VesselPOV
         private GUIStyle overlayRightTextStyle;
         private GUIStyle overlaySmallTextStyle;
 
+        // Optional TUFX post-processing volume for monochrome docking-port views.
+        // This is discovered at runtime so TUFX is never a mandatory dependency.
+        private Component monochromeVolume;
+        private UnityEngine.Object monochromeProfile;
+        private GameObject monochromeVolumeObject;
+        private Camera monochromeRenderCamera;
+        private static bool monochromeWarningShown;
+
         private enum OverlayPreset
         {
             CenterCrosshair,
@@ -55,19 +64,22 @@ namespace VesselPOV
             public Quaternion LocalRotation;
             public float FieldOfView = 60f;
             public OverlayPreset Overlay;
+            public bool Monochrome;
 
             public View(
                 string name,
                 Transform anchor,
                 Vector3 localPosition,
                 Quaternion localRotation,
-                OverlayPreset overlay = OverlayPreset.CenterCrosshair)
+                OverlayPreset overlay = OverlayPreset.CenterCrosshair,
+                bool monochrome = false)
             {
                 Name = name;
                 Anchor = anchor;
                 LocalPosition = localPosition;
                 LocalRotation = localRotation;
                 Overlay = overlay;
+                Monochrome = monochrome;
             }
         }
 
@@ -109,8 +121,8 @@ namespace VesselPOV
 
         private void OnCameraModeChanged(CameraManager.CameraMode mode)
         {
-            // Keep the Camera Mode key for VesselPOV while in external flight
-            // camera mode, but release it in IVA so stock C controls remain native.
+            // The Camera Mode binding remains owned by VesselPOV in every flight
+            // camera state, including IVA. C is routed explicitly in Update().
             UpdateLock();
         }
 
@@ -134,10 +146,7 @@ namespace VesselPOV
 
             bool inIva = IsIvaMode(manager.currentCameraMode);
             bool directTogglePressed = Input.GetKeyDown(KeyCode.F8);
-
-            // Deliberately do not read/consume the Camera Mode binding in IVA.
-            // KSP retains native control there, including its return to external.
-            bool cameraModePressed = !inIva && IsCameraModeKeyDown();
+            bool cameraModePressed = IsCameraModeKeyDown();
 
             if (active)
             {
@@ -164,6 +173,7 @@ namespace VesselPOV
                 if (Input.GetKeyDown(KeyCode.F7))
                 {
                     overlayEnabled = !overlayEnabled;
+                    UpdateMonochromeForCurrentView();
                     Message("POV overlay: " + (overlayEnabled ? "ON" : "OFF"));
                 }
 
@@ -181,9 +191,21 @@ namespace VesselPOV
                 return;
             }
 
-            // In external flight view, C enters VesselPOV first. In IVA, native
-            // KSP owns C and returns to the external camera as usual.
-            if (!inIva && cameraModePressed)
+            if (inIva)
+            {
+                // Consume the IVA exit ourselves. The next physical C press, now
+                // from stock exterior, enters POV; it cannot re-trigger on this
+                // same press because we do not call BeginPov in this branch.
+                if (cameraModePressed)
+                {
+                    manager.SetCameraFlight();
+                    Message("Camera: Stock exterior");
+                }
+                return;
+            }
+
+            // In stock external flight view, C enters VesselPOV.
+            if (cameraModePressed)
                 BeginPov();
         }
 
@@ -246,11 +268,10 @@ namespace VesselPOV
             bool inFlight = HighLogic.LoadedScene == GameScenes.FLIGHT && !MapView.MapIsEnabled;
             CameraManager manager = CameraManager.Instance;
 
-            // VesselPOV owns C whenever the stock external flight camera is active.
-            // In IVA, KSP regains the binding so C can return to external normally.
+            // Own C throughout the flight scene, including IVA, so KSP cannot
+            // process the same key press before VesselPOV routes the next state.
             bool ownsCameraModeKey = manager != null &&
-                manager.currentCameraMode != CameraManager.CameraMode.Map &&
-                !IsIvaMode(manager.currentCameraMode);
+                manager.currentCameraMode != CameraManager.CameraMode.Map;
 
             bool wantLock = inFlight && ownsCameraModeKey;
 
@@ -434,7 +455,8 @@ namespace VesselPOV
                             node,
                             new Vector3(0f, 0f, SafetyMargin),
                             Quaternion.identity,
-                            OverlayPreset.CenterCrosshair));
+                            OverlayPreset.CenterCrosshair,
+                            true));
                     }
                 }
             }
@@ -653,6 +675,7 @@ namespace VesselPOV
             camera.transform.localScale = Vector3.one;
 
             ApplyFieldOfView(view);
+            UpdateMonochromeForCurrentView();
 
             Debug.Log(
                 "[VesselPOV] Selected " + view.Name +
@@ -676,6 +699,8 @@ namespace VesselPOV
 
         private void StopPov()
         {
+            CleanupMonochromeVolume();
+
             if (!active && camera == null)
             {
                 entering = false;
@@ -721,6 +746,160 @@ namespace VesselPOV
             UpdateLock();
         }
 
+
+
+        private static Type FindLoadedType(string fullName)
+        {
+            Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            for (int i = 0; i < assemblies.Length; i++)
+            {
+                Type type = assemblies[i].GetType(fullName, false);
+                if (type != null)
+                    return type;
+            }
+            return null;
+        }
+
+        private bool TryCreateMonochromeVolume()
+        {
+            if (camera == null || camera.mainCamera == null)
+                return false;
+
+            // TUFX provides Unity's Post Processing Stack. Use its existing
+            // camera layer and a single global ColorGrading override when present.
+            // This keeps grayscale to one post-process pass and adds no camera.
+            Type layerType = FindLoadedType("UnityEngine.Rendering.PostProcessing.PostProcessLayer");
+            Type volumeType = FindLoadedType("UnityEngine.Rendering.PostProcessing.PostProcessVolume");
+            Type profileType = FindLoadedType("UnityEngine.Rendering.PostProcessing.PostProcessProfile");
+            Type gradingType = FindLoadedType("UnityEngine.Rendering.PostProcessing.ColorGrading");
+
+            if (layerType == null || volumeType == null || profileType == null || gradingType == null)
+                return false;
+
+            Camera renderCamera = Camera.main != null ? Camera.main : camera.mainCamera;
+            Component layer = renderCamera.GetComponent(layerType);
+            if (layer == null && camera.mainCamera != renderCamera)
+            {
+                renderCamera = camera.mainCamera;
+                layer = renderCamera.GetComponent(layerType);
+            }
+
+            if (layer == null)
+                return false;
+
+            FieldInfo volumeLayerField = layerType.GetField("volumeLayer");
+            if (volumeLayerField == null)
+                return false;
+
+            LayerMask volumeMask;
+            try
+            {
+                volumeMask = (LayerMask)volumeLayerField.GetValue(layer);
+            }
+            catch
+            {
+                return false;
+            }
+
+            int volumeLayerIndex = -1;
+            for (int i = 0; i < 32; i++)
+            {
+                if ((volumeMask.value & (1 << i)) != 0)
+                {
+                    volumeLayerIndex = i;
+                    break;
+                }
+            }
+
+            if (volumeLayerIndex < 0)
+                return false;
+
+            GameObject volumeObject = new GameObject("VesselPOV Docking Monochrome");
+            volumeObject.layer = volumeLayerIndex;
+            volumeObject.transform.SetParent(renderCamera.transform, false);
+
+            ScriptableObject profile = null;
+            try
+            {
+                profile = ScriptableObject.CreateInstance(profileType);
+                MethodInfo addSettings = profileType.GetMethod("AddSettings", new Type[] { typeof(Type) });
+                if (addSettings == null)
+                    throw new MissingMethodException(profileType.FullName, "AddSettings(Type)");
+
+                object grading = addSettings.Invoke(profile, new object[] { gradingType });
+                FieldInfo saturationField = gradingType.GetField("saturation");
+                if (saturationField == null)
+                    throw new MissingFieldException(gradingType.FullName, "saturation");
+
+                object saturation = saturationField.GetValue(grading);
+                FieldInfo valueField = saturation.GetType().GetField("value");
+                FieldInfo overrideField = saturation.GetType().GetField("overrideState");
+                if (valueField == null || overrideField == null)
+                    throw new MissingFieldException(saturation.GetType().FullName, "value/overrideState");
+
+                valueField.SetValue(saturation, -100f);
+                overrideField.SetValue(saturation, true);
+                saturationField.SetValue(grading, saturation);
+
+                Component volume = volumeObject.AddComponent(volumeType);
+                volumeType.GetField("sharedProfile").SetValue(volume, profile);
+                volumeType.GetField("isGlobal").SetValue(volume, true);
+                volumeType.GetField("priority").SetValue(volume, 1000f);
+                volumeType.GetField("weight").SetValue(volume, 0f);
+
+                monochromeVolumeObject = volumeObject;
+                monochromeVolume = volume;
+                monochromeProfile = profile;
+                monochromeRenderCamera = renderCamera;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[VesselPOV] Could not create optional TUFX monochrome volume: " + ex.Message);
+                if (volumeObject != null)
+                    Destroy(volumeObject);
+                if (profile != null)
+                    Destroy(profile);
+                return false;
+            }
+        }
+
+        private void UpdateMonochromeForCurrentView()
+        {
+            if (!active || views.Count == 0)
+                return;
+
+            bool wantsMonochrome = overlayEnabled && views[index].Monochrome;
+            if (wantsMonochrome && monochromeVolume == null)
+            {
+                if (!TryCreateMonochromeVolume() && !monochromeWarningShown)
+                {
+                    monochromeWarningShown = true;
+                    Debug.LogWarning("[VesselPOV] Docking camera grayscale requires TUFX with its post-processing camera layer. The black/white crosshair remains available without TUFX.");
+                    Message("Docking grayscale needs TUFX; crosshair remains active");
+                }
+            }
+
+            if (monochromeVolume != null)
+            {
+                FieldInfo weightField = monochromeVolume.GetType().GetField("weight");
+                if (weightField != null)
+                    weightField.SetValue(monochromeVolume, wantsMonochrome ? 1f : 0f);
+            }
+        }
+
+        private void CleanupMonochromeVolume()
+        {
+            if (monochromeVolumeObject != null)
+                Destroy(monochromeVolumeObject);
+            if (monochromeProfile != null)
+                Destroy(monochromeProfile);
+
+            monochromeVolumeObject = null;
+            monochromeVolume = null;
+            monochromeProfile = null;
+            monochromeRenderCamera = null;
+        }
 
         private void RefreshOverlayTelemetry()
         {
@@ -921,13 +1100,21 @@ namespace VesselPOV
 
         private static void DrawCenterCrosshair(float scale)
         {
-            GUI.color = new Color(1f, 1f, 1f, 0.82f);
             float centerX = Screen.width * 0.5f;
             float centerY = Screen.height * 0.5f;
             float arm = 13f * scale;
             float gap = 5f * scale;
             float thickness = Mathf.Max(0.8f, scale);
 
+            // A black outer stroke with a fine white centre gives the reticle
+            // contrast on both bright and dark docking-port imagery.
+            GUI.color = new Color(0f, 0f, 0f, 0.9f);
+            DrawOverlayLine(centerX - arm, centerY, centerX - gap, centerY, thickness + 2f);
+            DrawOverlayLine(centerX + gap, centerY, centerX + arm, centerY, thickness + 2f);
+            DrawOverlayLine(centerX, centerY - arm, centerX, centerY - gap, thickness + 2f);
+            DrawOverlayLine(centerX, centerY + gap, centerX, centerY + arm, thickness + 2f);
+
+            GUI.color = new Color(1f, 1f, 1f, 0.95f);
             DrawOverlayLine(centerX - arm, centerY, centerX - gap, centerY, thickness);
             DrawOverlayLine(centerX + gap, centerY, centerX + arm, centerY, thickness);
             DrawOverlayLine(centerX, centerY - arm, centerX, centerY - gap, thickness);
@@ -936,28 +1123,36 @@ namespace VesselPOV
 
         private void DrawFlightHud(float scale)
         {
-            GUI.color = new Color(1f, 1f, 1f, 0.82f);
+            GUI.color = new Color(1f, 1f, 1f, 0.86f);
 
-            float marginX = 46f * scale;
-            float top = 32f * scale;
-            float labelWidth = 210f * scale;
-            float labelHeight = 24f * scale;
+            float centerX = Screen.width * 0.5f;
+            float centerY = Screen.height * 0.53f;
+            float labelWidth = 128f * scale;
+            float labelHeight = 20f * scale;
+            float dataY = centerY - 12f * scale;
 
-            GUI.Label(new Rect(marginX, top, labelWidth, labelHeight), overlayMachText, overlayTextStyle);
+            // Mach and altitude flank the centre attitude indicator. Pitch and
+            // roll are stacked just below altitude on the right, like compact
+            // fighter-aircraft repeater data rather than screen-corner captions.
             GUI.Label(
-                new Rect(Screen.width - marginX - labelWidth, top, labelWidth, labelHeight),
-                overlayAltitudeText,
+                new Rect(centerX - 228f * scale, dataY, labelWidth, labelHeight),
+                overlayMachText,
                 overlayRightTextStyle);
 
-            GUI.color = new Color(1f, 1f, 1f, 0.68f);
             GUI.Label(
-                new Rect(marginX, top + labelHeight, labelWidth, labelHeight),
+                new Rect(centerX + 104f * scale, dataY, labelWidth, labelHeight),
+                overlayAltitudeText,
+                overlayTextStyle);
+
+            GUI.color = new Color(1f, 1f, 1f, 0.74f);
+            GUI.Label(
+                new Rect(centerX + 104f * scale, dataY + 22f * scale, labelWidth, labelHeight),
                 overlayPitchText,
                 overlayTextStyle);
             GUI.Label(
-                new Rect(Screen.width - marginX - labelWidth, top + labelHeight, labelWidth, labelHeight),
+                new Rect(centerX + 104f * scale, dataY + 43f * scale, labelWidth, labelHeight),
                 overlayRollText,
-                overlayRightTextStyle);
+                overlayTextStyle);
 
             DrawPitchLadder(scale);
         }
