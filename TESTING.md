@@ -18,15 +18,21 @@
 - [ ] Verify the current FlightCamera is attached to the selected existing part/reference/docking-node transform.
 - [ ] Confirm leaving POV restores the original parent, local transform, FOV, near clip and update state.
 
-## Look, FOV and positioning
+## Look, FOV, positioning and overlays
 - [ ] Hold middle mouse and move the mouse: camera rotates in place without translating.
 - [ ] Configured Camera Orbit keys and Camera Heading/Pitch axes also rotate the view.
 - [ ] Remap orbit keys/controller axes and confirm custom bindings work.
 - [ ] Look rotation resets when changing POV, exiting and re-entering POV.
 - [ ] Alt + wheel changes FOV without changing the selected view.
+- [ ] F7 toggles overlays on/off and the chosen state persists while cycling views.
+- [ ] Docking-port views show only a simple centre crosshair.
+- [ ] Front/aft views show pitch ladder, roll scale, Mach and altitude; values update while flying.
+- [ ] Side/booster views show a subtle 5x5 reseau cross grid and MET timestamp.
+- [ ] Overlay remains visible at different resolutions and does not intercept flight controls.
 - [ ] Docking cameras look outward along blue/+Z, with 0.50 m offset.
 - [ ] Front, aft and side camera positions clear the KSP vessel bounds.
-- [ ] Test the booster re-entry view against a Falcon 9-style first-stage profile.
+- [ ] Aft camera clears a tall rocket whose root part is at the nose.
+- [ ] Booster re-entry camera maintains a small visible gap from the hull.
 
 ## Performance and compatibility
 - [ ] Compare FPS with VesselPOV inactive/active on a large station.

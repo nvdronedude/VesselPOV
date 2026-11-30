@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.11
+- Moved the booster re-entry camera closer to the hull while retaining a 0.25 m clearance margin.
+- Fixed aft camera placement for tall rockets by calculating the aft-most part-origin projection and adding a conservative part-size radius; this no longer assumes the root transform is at the centre of the craft.
+- Added an optional, monochrome screen-space overlay, enabled by default and toggled with F7 while VesselPOV is active.
+- Docking-port views use a simple centre crosshair; forward/aft views use a small pitch ladder, roll scale, Mach and altitude HUD; side/booster views use an Apollo-style 5x5 reseau cross grid with a MET timestamp.
+- HUD telemetry is refreshed at 5 Hz and drawn only during GUI repaint events to keep per-frame work low.
+
 ## 0.1.10
 - Reworked C into a predictable camera cycle: stock external -> VesselPOV -> IVA when the vessel has crew and a usable IVA -> stock external.
 - C now enters VesselPOV directly from the stock external flight camera, so uncrewed/robotic craft no longer depend on KSP being able to open an IVA.

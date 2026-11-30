@@ -1,4 +1,4 @@
-VesselPOV 0.1.10 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.11 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close KSP.
@@ -10,12 +10,19 @@ Controls:
 - C cycles stock exterior -> VesselPOV -> stock IVA (when the vessel has crew and a usable IVA) -> stock exterior.
 - On uncrewed/robotic craft, C cycles stock exterior -> VesselPOV -> stock exterior without trying to open IVA.
 - While already in IVA, KSP retains native control of C and returns to stock exterior.
-- F8 directly toggles VesselPOV from either stock exterior or IVA, and exits POV to the stock exterior. F8 is unassigned in the default stock KSP keyboard map.
+- F8 directly toggles VesselPOV from either stock exterior or IVA, and exits POV to the stock exterior.
+- F7 toggles the optional monochrome overlay while VesselPOV is active. It is enabled by default. F8 is unassigned in the default stock KSP keyboard map.
 - Camera Next (default V) cycles POVs only while VesselPOV is active. Outside POV, KSP handles stock camera perspectives.
 - Alt + mouse wheel changes the current POV FOV (20°-120°, default 60°).
 - Middle mouse + mouse movement rotates the view in place without translating the camera.
 - Configured Camera Orbit keys and Camera Heading/Pitch axes also rotate the view; custom keyboard/controller bindings are supported.
 - Look rotation resets on POV switch, exit and re-entry.
+
+Overlay presets:
+- Docking-port cameras: simple centre crosshair, no telemetry.
+- Forward/aft cameras: compact pitch ladder and roll scale, with Mach number and altitude.
+- Side/booster cameras: faint 5x5 Apollo-style reseau fiducial crosses with a small MET timestamp.
+- F7 toggles the overlay; it is enabled by default. Telemetry is refreshed five times per second, with no background textures or additional cameras.
 
 Camera implementation:
 - Uses the existing KSP FlightCamera, directly parented to existing part/reference/docking-node transforms (Hullcam-style).

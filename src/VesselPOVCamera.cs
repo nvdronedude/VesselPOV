@@ -10,6 +10,7 @@ namespace VesselPOV
     {
         private const string LockId = "VesselPOV_CameraModeKeys";
         private const float SafetyMargin = 0.5f;
+        private const float HullCameraMargin = 0.25f;
         private const float MinPovFov = 20f;
         private const float MaxPovFov = 120f;
         private const float FovPerWheelNotch = 4f;
@@ -27,6 +28,24 @@ namespace VesselPOV
         private int index;
         private float lookYaw, lookPitch;
         private bool lookChanged;
+        private bool overlayEnabled = true;
+        private float nextOverlayRefresh;
+        private float overlayPitch, overlayRoll;
+        private string overlayMachText = "MACH --";
+        private string overlayAltitudeText = "ALT --";
+        private string overlayPitchText = "PITCH --";
+        private string overlayRollText = "ROLL --";
+        private string overlayMissionTimeText = "MET 00:00:00";
+        private GUIStyle overlayTextStyle;
+        private GUIStyle overlayRightTextStyle;
+        private GUIStyle overlaySmallTextStyle;
+
+        private enum OverlayPreset
+        {
+            CenterCrosshair,
+            FlightHud,
+            ApolloReseau
+        }
 
         private sealed class View
         {
@@ -35,13 +54,20 @@ namespace VesselPOV
             public Vector3 LocalPosition;
             public Quaternion LocalRotation;
             public float FieldOfView = 60f;
+            public OverlayPreset Overlay;
 
-            public View(string name, Transform anchor, Vector3 localPosition, Quaternion localRotation)
+            public View(
+                string name,
+                Transform anchor,
+                Vector3 localPosition,
+                Quaternion localRotation,
+                OverlayPreset overlay = OverlayPreset.CenterCrosshair)
             {
                 Name = name;
                 Anchor = anchor;
                 LocalPosition = localPosition;
                 LocalRotation = localRotation;
+                Overlay = overlay;
             }
         }
 
@@ -135,8 +161,16 @@ namespace VesselPOV
                 if (cameraNextPressed)
                     NextView();
 
+                if (Input.GetKeyDown(KeyCode.F7))
+                {
+                    overlayEnabled = !overlayEnabled;
+                    Message("POV overlay: " + (overlayEnabled ? "ON" : "OFF"));
+                }
+
                 HandleFovInput();
                 HandleLookInput();
+                if (overlayEnabled)
+                    RefreshOverlayTelemetry();
                 return;
             }
 
@@ -305,6 +339,7 @@ namespace VesselPOV
             lookYaw = 0f;
             lookPitch = 0f;
             lookChanged = false;
+            nextOverlayRefresh = 0f;
             active = true;
 
             ApplyView(true);
@@ -352,6 +387,7 @@ namespace VesselPOV
             float frontRadius = SupportRadius(size, forward);
             float aftRadius = SupportRadius(size, -forward);
             float sideRadius = SupportRadius(size, right);
+            float aftExtent = aftRadius;
 
             Transform vesselAnchor = activeVessel.ReferenceTransform != null
                 ? activeVessel.ReferenceTransform
@@ -359,9 +395,26 @@ namespace VesselPOV
 
             // Docking ports use their own existing node transform. KSP's blue/+Z
             // docking axis is the outward direction; 50 cm gives local hull clearance.
+            // At the same time, estimate the actual aft-most part position from
+            // part origins and prefab dimensions. Vessel.vesselSize gives the full
+            // span, but the vessel root transform is not necessarily at its centre.
             foreach (Part part in activeVessel.parts)
             {
-                if (part == null || part.State == PartStates.DEAD || part.Modules == null)
+                if (part == null || part.State == PartStates.DEAD)
+                    continue;
+
+                if (part.transform != null)
+                {
+                    float partRadius = part.prefabSize.sqrMagnitude > 0.01f
+                        ? 0.5f * part.prefabSize.magnitude * Mathf.Max(0.1f, part.rescaleFactor)
+                        : 0.5f;
+
+                    float partAftExtent =
+                        Vector3.Dot(center - part.transform.position, forward) + partRadius;
+                    aftExtent = Mathf.Max(aftExtent, partAftExtent);
+                }
+
+                if (part.Modules == null)
                     continue;
 
                 foreach (PartModule module in part.Modules)
@@ -380,7 +433,8 @@ namespace VesselPOV
                             "Docking Port - " + part.partInfo.title,
                             node,
                             new Vector3(0f, 0f, SafetyMargin),
-                            Quaternion.identity));
+                            Quaternion.identity,
+                            OverlayPreset.CenterCrosshair));
                     }
                 }
             }
@@ -388,35 +442,41 @@ namespace VesselPOV
             AddVesselView(
                 result, "Front of Craft - Looking Forward", vesselAnchor,
                 center + forward * (frontRadius + SafetyMargin),
-                Quaternion.LookRotation(forward, up));
+                Quaternion.LookRotation(forward, up),
+                OverlayPreset.FlightHud);
 
+            float aftClearance = aftExtent + SafetyMargin;
             AddVesselView(
                 result, "Aft of Craft - Looking Aft", vesselAnchor,
-                center - forward * (aftRadius + SafetyMargin),
-                Quaternion.LookRotation(-forward, up));
+                center - forward * aftClearance,
+                Quaternion.LookRotation(-forward, up),
+                OverlayPreset.FlightHud);
 
-            // Falcon 9 booster/re-entry angle: mounted outside the starboard hull,
+            // Falcon 9 booster/re-entry angle: mounted close to the starboard hull,
             // slightly forward of mid-stage, looking aft and slightly inward/down.
             Vector3 boosterPosition =
                 center +
-                right * (sideRadius + SafetyMargin) +
+                right * (sideRadius + HullCameraMargin) +
                 forward * (frontRadius * 0.20f);
 
             Vector3 boosterDirection = (-forward - right * 0.16f - up * 0.08f).normalized;
             AddVesselView(
                 result, "Booster Re-entry Camera - Hull Mounted, Looking Aft", vesselAnchor,
                 boosterPosition,
-                Quaternion.LookRotation(boosterDirection, up));
+                Quaternion.LookRotation(boosterDirection, up),
+                OverlayPreset.ApolloReseau);
 
             AddVesselView(
                 result, "Side View - 90 Degrees Starboard - Looking Outward", vesselAnchor,
                 center + right * (sideRadius + SafetyMargin),
-                Quaternion.LookRotation(right, up));
+                Quaternion.LookRotation(right, up),
+                OverlayPreset.ApolloReseau);
 
             Debug.Log(
                 "[VesselPOV] Camera layout: size=" + size.ToString("F2") +
                 ", front clearance=" + (frontRadius + SafetyMargin).ToString("F2") +
-                "m, aft clearance=" + (aftRadius + SafetyMargin).ToString("F2") +
+                "m, computed aft clearance=" + aftClearance.ToString("F2") +
+                "m, hull camera margin=" + HullCameraMargin.ToString("F2") +
                 "m, side clearance=" + (sideRadius + SafetyMargin).ToString("F2") + "m.");
 
             return result;
@@ -449,14 +509,15 @@ namespace VesselPOV
             string name,
             Transform anchor,
             Vector3 worldPosition,
-            Quaternion worldRotation)
+            Quaternion worldRotation,
+            OverlayPreset overlay = OverlayPreset.CenterCrosshair)
         {
             if (anchor == null)
                 return;
 
             Vector3 localPosition = anchor.InverseTransformPoint(worldPosition);
             Quaternion localRotation = Quaternion.Inverse(anchor.rotation) * worldRotation;
-            list.Add(new View(name, anchor, localPosition, localRotation));
+            list.Add(new View(name, anchor, localPosition, localRotation, overlay));
         }
 
         private void HandleFovInput()
@@ -658,6 +719,351 @@ namespace VesselPOV
             lookPitch = 0f;
             lookChanged = false;
             UpdateLock();
+        }
+
+
+        private void RefreshOverlayTelemetry()
+        {
+            if (Time.unscaledTime < nextOverlayRefresh)
+                return;
+
+            // Update HUD text and attitude only five times per second. OnGUI then
+            // draws cached values, avoiding string formatting and flight-data math
+            // on every GUI event.
+            nextOverlayRefresh = Time.unscaledTime + 0.2f;
+
+            Vessel dataVessel = vessel != null ? vessel : FlightGlobals.ActiveVessel;
+            if (dataVessel == null)
+                return;
+
+            double mach = dataVessel.mach;
+            overlayMachText = !Double.IsNaN(mach) && !Double.IsInfinity(mach) && mach > 0.0
+                ? "MACH " + mach.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                : "MACH --";
+
+            double altitude = dataVessel.altitude;
+            if (Double.IsNaN(altitude) || Double.IsInfinity(altitude))
+                overlayAltitudeText = "ALT --";
+            else if (Math.Abs(altitude) >= 1000.0)
+                overlayAltitudeText = "ALT " +
+                    (altitude / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km";
+            else
+                overlayAltitudeText = "ALT " +
+                    altitude.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " m";
+
+            overlayMissionTimeText = "MET " + FormatMissionTime(dataVessel.missionTime);
+
+            float pitch;
+            float roll;
+            if (TryGetSurfaceAttitude(dataVessel, out pitch, out roll))
+            {
+                overlayPitch = Mathf.Clamp(pitch, -89f, 89f);
+                overlayRoll = Mathf.DeltaAngle(0f, roll);
+                overlayPitchText = "PITCH " +
+                    overlayPitch.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture) + "°";
+                overlayRollText = "ROLL " +
+                    overlayRoll.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture) + "°";
+            }
+            else
+            {
+                overlayPitch = 0f;
+                overlayRoll = 0f;
+                overlayPitchText = "PITCH --";
+                overlayRollText = "ROLL --";
+            }
+        }
+
+        private static string FormatMissionTime(double missionTime)
+        {
+            if (Double.IsNaN(missionTime) || Double.IsInfinity(missionTime) || missionTime < 0.0)
+                missionTime = 0.0;
+
+            long totalSeconds = (long)Math.Floor(missionTime);
+            long days = totalSeconds / 86400;
+            long hours = (totalSeconds / 3600) % 24;
+            long minutes = (totalSeconds / 60) % 60;
+            long seconds = totalSeconds % 60;
+
+            if (days > 0)
+                return days.ToString(System.Globalization.CultureInfo.InvariantCulture) + "d " +
+                    hours.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                    minutes.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                    seconds.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+
+            return hours.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                minutes.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                seconds.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // Surface attitude calculation adapted from KSP Data Export's flight-data
+        // utility (itself based on MechJeb). It uses the active body's local-up and
+        // north directions rather than a Kerbin/Earth-specific reference.
+        private static bool TryGetSurfaceAttitude(Vessel sourceVessel, out float pitch, out float roll)
+        {
+            pitch = 0f;
+            roll = 0f;
+
+            if (sourceVessel == null || sourceVessel.mainBody == null ||
+                sourceVessel.transform == null)
+                return false;
+
+            Vector3 up = (sourceVessel.CoM - sourceVessel.mainBody.position).normalized;
+            if (up.sqrMagnitude < 0.5f)
+                return false;
+
+            Vector3 northReference =
+                sourceVessel.mainBody.position +
+                sourceVessel.mainBody.transform.up * (float)sourceVessel.mainBody.Radius -
+                sourceVessel.CoM;
+
+            Vector3 north = Vector3.ProjectOnPlane(northReference, up).normalized;
+            if (north.sqrMagnitude < 0.5f)
+                north = Vector3.ProjectOnPlane(sourceVessel.mainBody.transform.forward, up).normalized;
+            if (north.sqrMagnitude < 0.5f)
+                return false;
+
+            Quaternion surfaceRotation = Quaternion.Inverse(
+                Quaternion.Euler(90f, 0f, 0f) *
+                Quaternion.Inverse(sourceVessel.transform.rotation) *
+                Quaternion.LookRotation(north, up));
+
+            Vector3 euler = surfaceRotation.eulerAngles;
+            pitch = euler.x > 180f ? 360f - euler.x : -euler.x;
+            roll = euler.z > 180f ? 360f - euler.z : -euler.z;
+
+            return !Single.IsNaN(pitch) && !Single.IsInfinity(pitch) &&
+                   !Single.IsNaN(roll) && !Single.IsInfinity(roll);
+        }
+
+        private void OnGUI()
+        {
+            if (!active || !overlayEnabled || camera == null || views.Count == 0)
+                return;
+            if (Event.current == null || Event.current.type != EventType.Repaint)
+                return;
+
+            EnsureOverlayStyles();
+
+            Color previousColor = GUI.color;
+            Matrix4x4 previousMatrix = GUI.matrix;
+            float scale = Mathf.Clamp(Screen.height / 1080f, 0.7f, 1.5f);
+
+            try
+            {
+                switch (views[index].Overlay)
+                {
+                    case OverlayPreset.FlightHud:
+                        DrawFlightHud(scale);
+                        break;
+                    case OverlayPreset.ApolloReseau:
+                        DrawApolloReseau(scale);
+                        break;
+                    default:
+                        DrawCenterCrosshair(scale);
+                        break;
+                }
+            }
+            finally
+            {
+                GUI.matrix = previousMatrix;
+                GUI.color = previousColor;
+            }
+        }
+
+        private void EnsureOverlayStyles()
+        {
+            if (overlayTextStyle != null)
+                return;
+
+            GUIStyle baseStyle = GUI.skin != null ? GUI.skin.label : new GUIStyle();
+            overlayTextStyle = new GUIStyle(baseStyle);
+            overlayTextStyle.fontSize = 14;
+            overlayTextStyle.fontStyle = FontStyle.Normal;
+            overlayTextStyle.alignment = TextAnchor.MiddleLeft;
+            overlayTextStyle.wordWrap = false;
+            overlayTextStyle.normal.textColor = Color.white;
+
+            overlayRightTextStyle = new GUIStyle(overlayTextStyle);
+            overlayRightTextStyle.alignment = TextAnchor.MiddleRight;
+
+            overlaySmallTextStyle = new GUIStyle(overlayTextStyle);
+            overlaySmallTextStyle.fontSize = 10;
+            overlaySmallTextStyle.alignment = TextAnchor.MiddleRight;
+        }
+
+        private static void DrawOverlayLine(float x1, float y1, float x2, float y2, float thickness)
+        {
+            if (Mathf.Abs(x2 - x1) >= Mathf.Abs(y2 - y1))
+            {
+                float width = Mathf.Abs(x2 - x1);
+                if (width < 0.5f)
+                    return;
+                GUI.DrawTexture(
+                    new Rect(Mathf.Min(x1, x2), y1 - thickness * 0.5f, width, thickness),
+                    Texture2D.whiteTexture);
+            }
+            else
+            {
+                float height = Mathf.Abs(y2 - y1);
+                if (height < 0.5f)
+                    return;
+                GUI.DrawTexture(
+                    new Rect(x1 - thickness * 0.5f, Mathf.Min(y1, y2), thickness, height),
+                    Texture2D.whiteTexture);
+            }
+        }
+
+        private static void DrawCross(float x, float y, float armLength, float thickness)
+        {
+            DrawOverlayLine(x - armLength, y, x + armLength, y, thickness);
+            DrawOverlayLine(x, y - armLength, x, y + armLength, thickness);
+        }
+
+        private static void DrawCenterCrosshair(float scale)
+        {
+            GUI.color = new Color(1f, 1f, 1f, 0.82f);
+            float centerX = Screen.width * 0.5f;
+            float centerY = Screen.height * 0.5f;
+            float arm = 13f * scale;
+            float gap = 5f * scale;
+            float thickness = Mathf.Max(0.8f, scale);
+
+            DrawOverlayLine(centerX - arm, centerY, centerX - gap, centerY, thickness);
+            DrawOverlayLine(centerX + gap, centerY, centerX + arm, centerY, thickness);
+            DrawOverlayLine(centerX, centerY - arm, centerX, centerY - gap, thickness);
+            DrawOverlayLine(centerX, centerY + gap, centerX, centerY + arm, thickness);
+        }
+
+        private void DrawFlightHud(float scale)
+        {
+            GUI.color = new Color(1f, 1f, 1f, 0.82f);
+
+            float marginX = 46f * scale;
+            float top = 32f * scale;
+            float labelWidth = 210f * scale;
+            float labelHeight = 24f * scale;
+
+            GUI.Label(new Rect(marginX, top, labelWidth, labelHeight), overlayMachText, overlayTextStyle);
+            GUI.Label(
+                new Rect(Screen.width - marginX - labelWidth, top, labelWidth, labelHeight),
+                overlayAltitudeText,
+                overlayRightTextStyle);
+
+            GUI.color = new Color(1f, 1f, 1f, 0.68f);
+            GUI.Label(
+                new Rect(marginX, top + labelHeight, labelWidth, labelHeight),
+                overlayPitchText,
+                overlayTextStyle);
+            GUI.Label(
+                new Rect(Screen.width - marginX - labelWidth, top + labelHeight, labelWidth, labelHeight),
+                overlayRollText,
+                overlayRightTextStyle);
+
+            DrawPitchLadder(scale);
+        }
+
+        private void DrawPitchLadder(float scale)
+        {
+            float centerX = Screen.width * 0.5f;
+            float centerY = Screen.height * 0.53f;
+            float pixelsPerDegree = Screen.height * 0.0042f;
+            float thickness = Mathf.Max(0.8f, scale);
+            float halfWidth = 62f * scale;
+            float centerGap = 9f * scale;
+
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-overlayRoll, new Vector2(centerX, centerY));
+
+            GUI.color = new Color(1f, 1f, 1f, 0.78f);
+            for (int mark = -40; mark <= 40; mark += 10)
+            {
+                float y = centerY + (overlayPitch - mark) * pixelsPerDegree;
+                if (y < 42f * scale || y > Screen.height - 42f * scale)
+                    continue;
+
+                if (mark == 0)
+                {
+                    DrawOverlayLine(centerX - halfWidth, y, centerX + halfWidth, y, thickness);
+                }
+                else
+                {
+                    float halfSegment = halfWidth - 11f * scale;
+                    DrawOverlayLine(centerX - halfWidth, y, centerX - centerGap, y, thickness);
+                    DrawOverlayLine(centerX + centerGap, y, centerX + halfWidth, y, thickness);
+                    DrawOverlayLine(
+                        centerX - halfSegment, y - 4f * scale,
+                        centerX - halfSegment, y + 4f * scale, thickness);
+                    DrawOverlayLine(
+                        centerX + halfSegment, y - 4f * scale,
+                        centerX + halfSegment, y + 4f * scale, thickness);
+                }
+
+                if (overlaySmallTextStyle != null)
+                {
+                    string value = mark.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture);
+                    GUI.Label(
+                        new Rect(centerX - halfWidth - 38f * scale, y - 10f * scale, 30f * scale, 20f * scale),
+                        value,
+                        overlayRightTextStyle);
+                    GUI.Label(
+                        new Rect(centerX + halfWidth + 8f * scale, y - 10f * scale, 30f * scale, 20f * scale),
+                        value,
+                        overlayTextStyle);
+                }
+            }
+
+            GUI.matrix = previousMatrix;
+
+            // Fixed boresight marker: the pitch ladder moves behind this symbol.
+            GUI.color = new Color(1f, 1f, 1f, 0.92f);
+            DrawOverlayLine(centerX - 29f * scale, centerY, centerX - 10f * scale, centerY, thickness);
+            DrawOverlayLine(centerX + 10f * scale, centerY, centerX + 29f * scale, centerY, thickness);
+            DrawOverlayLine(centerX, centerY - 7f * scale, centerX, centerY + 7f * scale, thickness);
+
+            // Small bank scale above the ladder, with a pointer for current roll.
+            GUI.color = new Color(1f, 1f, 1f, 0.72f);
+            float bankY = centerY - 112f * scale;
+            float bankHalfWidth = 47f * scale;
+            DrawOverlayLine(centerX - bankHalfWidth, bankY, centerX + bankHalfWidth, bankY, thickness);
+            for (int bank = -30; bank <= 30; bank += 10)
+            {
+                float x = centerX + bank * (bankHalfWidth / 30f);
+                float tickHeight = bank == 0 ? 9f : 5f;
+                DrawOverlayLine(x, bankY, x, bankY + tickHeight * scale, thickness);
+            }
+            float pointerX = centerX + Mathf.Clamp(overlayRoll, -30f, 30f) * (bankHalfWidth / 30f);
+            DrawOverlayLine(pointerX - 4f * scale, bankY - 6f * scale, pointerX, bankY - 1f * scale, thickness);
+            DrawOverlayLine(pointerX, bankY - 1f * scale, pointerX + 4f * scale, bankY - 6f * scale, thickness);
+        }
+
+        private void DrawApolloReseau(float scale)
+        {
+            // The Apollo Hasselblad reseau plate used a calibrated 5x5 grid of
+            // fine fiducial crosses; the central cross was double-sized.
+            // Recreate that restrained photographic marking in screen space.
+            GUI.color = new Color(1f, 1f, 1f, 0.48f);
+            const float edgeFraction = 0.13f;
+            const float gridFraction = 0.185f;
+            float thickness = Mathf.Max(0.7f, scale * 0.8f);
+            float arm = 5.5f * scale;
+
+            for (int row = 0; row < 5; row++)
+            {
+                float y = Screen.height * (edgeFraction + row * gridFraction);
+                for (int column = 0; column < 5; column++)
+                {
+                    float x = Screen.width * (edgeFraction + column * gridFraction);
+                    float markerArm = row == 2 && column == 2 ? arm * 1.8f : arm;
+                    DrawCross(x, y, markerArm, thickness);
+                }
+            }
+
+            GUI.color = new Color(1f, 1f, 1f, 0.72f);
+            GUI.Label(
+                new Rect(Screen.width - 150f * scale, Screen.height - 32f * scale,
+                         122f * scale, 18f * scale),
+                overlayMissionTimeText,
+                overlaySmallTextStyle);
         }
 
         private static void Message(string text)
