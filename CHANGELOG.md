@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.13
+- Restored native V behavior in stock exterior and IVA while keeping C captured by VesselPOV. The Camera Next binding bypasses only the CAMERAMODES lock bit in stock views; the original lock mask is restored during POV so V continues to cycle VesselPOV views.
+
 ## 0.1.12
 - Fixed the IVA-to-exterior C handoff: VesselPOV now keeps the Camera Mode input locked throughout flight and explicitly requests stock exterior from IVA. The same key press no longer auto-enters VesselPOV after a one-frame external view.
 - Docking reticles now use a black outer stroke and white centre for visibility against light and dark imagery.
