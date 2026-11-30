@@ -166,8 +166,7 @@ namespace VesselPOV
 
             // Let KSP handle stock C transitions. If it leaves IVA, the camera
             // change event above schedules POV activation on the next Update.
-            if (cameraModePressed || !active)
-                return;
+            return;
         }
 
         private void LateUpdate()
