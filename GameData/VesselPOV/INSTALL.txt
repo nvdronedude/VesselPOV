@@ -1,4 +1,4 @@
-VesselPOV 0.1.8 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.9 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close KSP.
@@ -7,9 +7,9 @@ Installation:
 4. Confirm the plugin is located at GameData/VesselPOV/Plugins/VesselPOV.dll.
 
 Controls:
-- Stock KSP handles Camera Mode (default C) from exterior to IVA.
-- After IVA is already active, press Camera Mode (default C) again to enter VesselPOV. The keypress that entered IVA is ignored to prevent immediate double-switching.
-- In VesselPOV, Camera Mode (default C) returns to stock exterior.
+- Press C from stock exterior to enter the normal IVA. Press C again to leave IVA; VesselPOV detects the IVA-to-flight transition and takes over after KSP completes it.
+- Press C while VesselPOV is active to restore the stock exterior camera.
+- F8 directly toggles VesselPOV from either stock exterior or IVA, and also exits POV. F8 is unassigned in the default stock KSP keyboard map.
 - Camera Next (default V) cycles POVs only while VesselPOV is active. Outside POV, KSP handles stock camera perspectives.
 - Alt + mouse wheel changes the current POV FOV (20°-120°, default 60°).
 - Middle mouse + mouse movement rotates the view in place without translating the camera.
