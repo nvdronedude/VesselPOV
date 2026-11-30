@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.9
+- Fixed the C-key handoff by detecting KSP's actual IVA-to-flight camera transition instead of checking whether the camera is still in IVA after KSP has processed the same keypress.
+- Preserved stock C behavior for exterior-to-IVA; the next C press from IVA now schedules VesselPOV activation after KSP completes the transition.
+- Added F8 as a direct VesselPOV toggle from stock exterior or IVA, and as an alternate exit key while POV is active.
+- Kept KSP's configured Camera Mode binding in the transition detector, alongside the raw default C key.
+
 ## 0.1.8
 - Replaced the independent camera-parent/world-space rig with Hullcam-style direct parenting of the existing FlightCamera to an existing part, docking-node, or vessel reference transform.
 - Removed the per-frame world-space repositioning and BetterLateThanNever camera callback. The selected transform now carries the camera naturally with the vessel.
