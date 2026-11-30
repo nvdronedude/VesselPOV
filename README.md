@@ -3,9 +3,9 @@
 Part-free camera plugin for Kerbal Space Program 1.12.5.
 
 ## Controls
-- Stock KSP handles **Camera Mode** (default C) from stock exterior to IVA, preserving cockpit selection, IVA view switching and crew changes.
-- After IVA is already active, the next configured **Camera Mode** press (default C) enters VesselPOV. The same keypress that entered IVA is ignored to prevent an immediate one-frame IVA flash.
-- In VesselPOV, Camera Mode (default C) returns to stock exterior.
+- Press **C** from stock exterior to enter the normal IVA, preserving KSP's cockpit selection, IVA view switching and crew changes. Press **C again** to leave IVA; VesselPOV detects that IVA-to-flight transition and takes over the flight camera.
+- Press **C** while VesselPOV is active to restore the stock exterior camera.
+- **F8** directly toggles VesselPOV from either stock exterior or IVA, and also exits VesselPOV. It is the alternate shortcut if another plugin interferes with the C handoff; F8 is unassigned in the default stock KSP keyboard map.
 - The configured **Camera Next** key (default V) cycles POVs only while VesselPOV is active. Outside POV, KSP handles its native stock perspective cycle.
 - **Alt + mouse wheel** changes the current POV's FOV only (20°–120°, default 60°).
 - **Middle mouse button + mouse movement** rotates the current view in place without translating the camera.
