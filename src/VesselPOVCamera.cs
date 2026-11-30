@@ -10,9 +10,9 @@ namespace VesselPOV
     public sealed class VesselPOVCamera : MonoBehaviour
     {
         private const string LockId = "VesselPOV_CameraModeKeys";
-        // Private lock bit (ControlTypes currently uses bits 0-20). Isolates C
-        // from V, which shares KSP's CAMERAMODES group in stock bindings.
-        private const ulong CameraModeLockMask = 1UL << 21;
+        // Private lock bit above KSP's defined ControlTypes range (bits 0-28).
+        // Isolates C without locking V or any stock action-group control.
+        private const ulong CameraModeLockMask = 1UL << 30;
         private const float SafetyMargin = 0.5f;
         private const float HullCameraMargin = 0.25f;
         private const float MinPovFov = 20f;
