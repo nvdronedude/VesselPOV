@@ -1,4 +1,4 @@
-VesselPOV 0.1.7 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.8 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close KSP.
@@ -8,19 +8,19 @@ Installation:
 
 Controls:
 - Stock KSP handles Camera Mode (default C) from exterior to IVA.
-- In IVA/FreeIVA, Camera Mode (default C) enters VesselPOV.
+- After IVA is already active, press Camera Mode (default C) again to enter VesselPOV. The keypress that entered IVA is ignored to prevent immediate double-switching.
 - In VesselPOV, Camera Mode (default C) returns to stock exterior.
-- Camera Next (default V) cycles POVs only while VesselPOV is active; outside POV, KSP handles stock camera perspectives.
+- Camera Next (default V) cycles POVs only while VesselPOV is active. Outside POV, KSP handles stock camera perspectives.
 - Alt + mouse wheel changes the current POV FOV (20°-120°, default 60°).
-- Middle mouse + mouse movement orbits the current POV around the vessel at the same radius, looking back at the vessel.
-- Configured KSP Camera Orbit keys and Camera Heading/Pitch axes also orbit the POV, supporting custom key/controller bindings.
-- Orbit offset resets on POV switch, exit and re-entry.
+- Middle mouse + mouse movement rotates the view in place without translating the camera.
+- Configured Camera Orbit keys and Camera Heading/Pitch axes also rotate the view; custom keyboard/controller bindings are supported.
+- Look rotation resets on POV switch, exit and re-entry.
 
-Camera rig:
-- Uses a CoM-centred parent with a local FlightCamera offset, following the Camera Tools Continued pattern.
-- Preserves the original FlightCamera.mode.
-- Audio listener follows the actual FlightCamera transform and is restored on exit.
-- Camera updates run during LateUpdate and KSP TimingManager.BetterLateThanNever.
-- Stock near clip is preserved; FOV changes use FlightCamera.SetFoV().
+Camera implementation:
+- Uses the existing KSP FlightCamera, directly parented to existing part/reference/docking-node transforms (Hullcam-style).
+- Does not create a second camera or an extra camera-parent GameObject.
+- Uses KSP's maintained Vessel.vesselSize bounds; no per-part renderer/collider scans are performed by VesselPOV.
+- Preserves FlightCamera mode, FOV, near clip and normal audio-listener hierarchy on exit.
+- No new parts, PartModules, ModuleManager patches or craft-file changes.
 
-No new parts, PartModules, ModuleManager patches, second camera or video-stream dependencies are installed. Breaking Ground and Making History require no separate installation steps.
+RSS/custom planetary systems use KSP's active vessel transforms and bounds; no planet-size assumptions are hard-coded. Breaking Ground and Making History require no separate installation steps.
