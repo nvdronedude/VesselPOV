@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.14
+- Replaced the shared CAMERAMODES lock with a private lock bit applied only to the CAMERA_MODE (C) binding. CAMERA_NEXT (V) is left completely untouched, restoring native stock camera perspective cycling and IVA crew switching while preserving VesselPOV's C cycle.
+
 ## 0.1.13
 - Restored native V behavior in stock exterior and IVA while keeping C captured by VesselPOV. The Camera Next binding bypasses only the CAMERAMODES lock bit in stock views; the original lock mask is restored during POV so V continues to cycle VesselPOV views.
 
