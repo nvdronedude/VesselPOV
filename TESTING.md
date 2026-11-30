@@ -1,14 +1,14 @@
 # In-game test checklist (KSP 1.12.5)
 
 ## Stock and IVA controls
-- [ ] Stock exterior C enters IVA using native KSP handling.
-- [ ] The first C press does not immediately activate VesselPOV.
-- [ ] A second C press from IVA leaves IVA and activates VesselPOV after KSP completes its camera transition.
+- [ ] From a crewed craft with a usable IVA: C cycles stock exterior -> VesselPOV -> IVA -> stock exterior.
+- [ ] From a crewless/robotic craft: C cycles stock exterior -> VesselPOV -> stock exterior.
+- [ ] A crewed craft with no usable IVA interior falls back to stock exterior after VesselPOV.
+- [ ] C remains native while already in IVA, including any stock crew/internal camera controls.
 - [ ] F8 directly enters VesselPOV from stock exterior and from IVA.
-- [ ] C and F8 both exit VesselPOV and restore the stock exterior camera.
-- [ ] Stock IVA can switch between crew members and internal views without activating VesselPOV.
+- [ ] F8 exits VesselPOV to the stock exterior.
 - [ ] V cycles stock camera perspectives in normal exterior view.
-- [ ] V cycles VesselPOV views while VesselPOV is active.
+- [ ] V cycles VesselPOV views in POV.
 - [ ] Remap Camera Mode and Camera Next; confirm the mod follows the remapped keys.
 
 ## Direct-parent camera rendering

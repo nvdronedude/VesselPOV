@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.10
+- Reworked C into a predictable camera cycle: stock external -> VesselPOV -> IVA when the vessel has crew and a usable IVA -> stock external.
+- C now enters VesselPOV directly from the stock external flight camera, so uncrewed/robotic craft no longer depend on KSP being able to open an IVA.
+- C returns from VesselPOV to stock exterior when no crew are aboard or KSP reports that no IVA camera is available.
+- Kept KSP's native C behavior while already in IVA, including the return to stock exterior; released the camera-mode input lock in IVA.
+- Kept F8 as a direct POV toggle.
+
 ## 0.1.9
 - Fixed the C-key handoff by detecting KSP's actual IVA-to-flight camera transition instead of checking whether the camera is still in IVA after KSP has processed the same keypress.
 - Preserved stock C behavior for exterior-to-IVA; the next C press from IVA now schedules VesselPOV activation after KSP completes the transition.

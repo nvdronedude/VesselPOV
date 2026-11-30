@@ -22,8 +22,6 @@ namespace VesselPOV
         private FlightCamera.Modes oldMode;
         private bool oldUpdateActive;
         private bool active, entering, locked;
-        private bool wasInIva;
-        private bool pendingPovEntryFromIvaExit;
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
@@ -50,11 +48,9 @@ namespace VesselPOV
         private void Start()
         {
             GameEvents.OnCameraChange.Add(OnCameraModeChanged);
+            UpdateLock();
 
-            CameraManager manager = CameraManager.Instance;
-            wasInIva = manager != null && IsIvaMode(manager.currentCameraMode);
-
-            Debug.Log("[VesselPOV] Loaded. Press C after entering stock IVA to enter VesselPOV, or F8 to toggle VesselPOV directly. FlightCamera is attached directly to existing vessel/part transforms; no extra camera is created.");
+            Debug.Log("[VesselPOV] Loaded. C cycles stock exterior -> VesselPOV -> IVA (when a usable crewed IVA exists) -> stock exterior. F8 remains a direct POV toggle. FlightCamera is attached directly to existing vessel/part transforms; no extra camera is created.");
         }
 
         private void OnDestroy()
@@ -87,22 +83,9 @@ namespace VesselPOV
 
         private void OnCameraModeChanged(CameraManager.CameraMode mode)
         {
-            bool nowInIva = IsIvaMode(mode);
-
-            // KSP may process C and leave IVA before our Update runs. Detect that
-            // transition here, while the same raw C key-down is still available,
-            // then enter VesselPOV on the next Update once FlightCamera is active.
-            if (wasInIva &&
-                mode == CameraManager.CameraMode.Flight &&
-                !active &&
-                !entering &&
-                IsCameraModeKeyDown())
-            {
-                pendingPovEntryFromIvaExit = true;
-                Debug.Log("[VesselPOV] Detected C-driven IVA -> Flight transition; scheduling POV activation.");
-            }
-
-            wasInIva = nowInIva;
+            // Keep the Camera Mode key for VesselPOV while in external flight
+            // camera mode, but release it in IVA so stock C controls remain native.
+            UpdateLock();
         }
 
         private void Update()
@@ -114,21 +97,31 @@ namespace VesselPOV
 
             if (MapView.MapIsEnabled)
             {
-                pendingPovEntryFromIvaExit = false;
                 if (active)
                     StopPov();
                 return;
             }
 
-            if (entering)
+            CameraManager manager = CameraManager.Instance;
+            if (manager == null || entering)
                 return;
 
-            bool cameraModePressed = IsCameraModeKeyDown();
+            bool inIva = IsIvaMode(manager.currentCameraMode);
             bool directTogglePressed = Input.GetKeyDown(KeyCode.F8);
+
+            // Deliberately do not read/consume the Camera Mode binding in IVA.
+            // KSP retains native control there, including its return to external.
+            bool cameraModePressed = !inIva && IsCameraModeKeyDown();
 
             if (active)
             {
-                if (cameraModePressed || directTogglePressed)
+                if (cameraModePressed)
+                {
+                    CycleFromPov();
+                    return;
+                }
+
+                if (directTogglePressed)
                 {
                     StopPov();
                     Message("Camera: Stock exterior");
@@ -147,26 +140,37 @@ namespace VesselPOV
                 return;
             }
 
-            if (pendingPovEntryFromIvaExit)
-            {
-                pendingPovEntryFromIvaExit = false;
-                CameraManager manager = CameraManager.Instance;
-                if (manager != null && manager.currentCameraMode == CameraManager.CameraMode.Flight)
-                    BeginPov();
-                return;
-            }
-
-            // F8 is a direct fallback toggle that works from either the stock
-            // exterior or IVA view, without competing with KSP's C camera switch.
+            // F8 remains a direct toggle from either exterior or IVA.
             if (directTogglePressed)
             {
                 BeginPov();
                 return;
             }
 
-            // Let KSP handle stock C transitions. If it leaves IVA, the camera
-            // change event above schedules POV activation on the next Update.
-            return;
+            // In external flight view, C enters VesselPOV first. In IVA, native
+            // KSP owns C and returns to the external camera as usual.
+            if (!inIva && cameraModePressed)
+                BeginPov();
+        }
+
+        private void CycleFromPov()
+        {
+            Vessel currentVessel = vessel != null ? vessel : FlightGlobals.ActiveVessel;
+            int crewCount = currentVessel != null ? currentVessel.GetCrewCount() : 0;
+
+            // Restore the stock FlightCamera before asking KSP to activate an IVA.
+            StopPov();
+
+            CameraManager manager = CameraManager.Instance;
+            if (crewCount > 0 && manager != null && manager.SetCameraIVA())
+            {
+                Message("Camera: Stock IVA");
+                return;
+            }
+
+            Message(crewCount > 0
+                ? "No usable IVA camera; Camera: Stock exterior"
+                : "No crew aboard; Camera: Stock exterior");
         }
 
         private void LateUpdate()
@@ -206,7 +210,15 @@ namespace VesselPOV
         private void UpdateLock()
         {
             bool inFlight = HighLogic.LoadedScene == GameScenes.FLIGHT && !MapView.MapIsEnabled;
-            bool wantLock = inFlight && (active || entering);
+            CameraManager manager = CameraManager.Instance;
+
+            // VesselPOV owns C whenever the stock external flight camera is active.
+            // In IVA, KSP regains the binding so C can return to external normally.
+            bool ownsCameraModeKey = manager != null &&
+                manager.currentCameraMode != CameraManager.CameraMode.Map &&
+                !IsIvaMode(manager.currentCameraMode);
+
+            bool wantLock = inFlight && ownsCameraModeKey;
 
             if (wantLock && !locked)
             {
