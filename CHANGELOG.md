@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.12
+- Fixed the IVA-to-exterior C handoff: VesselPOV now keeps the Camera Mode input locked throughout flight and explicitly requests stock exterior from IVA. The same key press no longer auto-enters VesselPOV after a one-frame external view.
+- Docking reticles now use a black outer stroke and white centre for visibility against light and dark imagery.
+- Added optional TUFX integration for true monochrome docking-camera imagery. When TUFX's post-processing layer is available on the flight camera, VesselPOV adds a high-priority saturation override only while a docking-port view is active; TUFX is not a hard dependency.
+- Repositioned flight HUD data around the central attitude indicator: Mach on the left, altitude on the right, with pitch and roll readouts stacked below altitude.
+- Changed the current repository license to Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0). Older MIT-licensed releases remain under their original terms.
+
 ## 0.1.11
 - Moved the booster re-entry camera closer to the hull while retaining a 0.25 m clearance margin.
 - Fixed aft camera placement for tall rockets by calculating the aft-most part-origin projection and adding a conservative part-size radius; this no longer assumes the root transform is at the centre of the craft.

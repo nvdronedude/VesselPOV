@@ -12,6 +12,6 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/GameData/VesselPOV/Plugins"
 cp "$DLL_PATH" "$TMP/GameData/VesselPOV/Plugins/VesselPOV.dll"
 cp "$ROOT_DIR/GameData/VesselPOV/INSTALL.txt" "$TMP/GameData/VesselPOV/INSTALL.txt"
-cp "$ROOT_DIR/LICENSE.txt" "$TMP/GameData/VesselPOV/LICENSE.txt"
+cp "$ROOT_DIR/LICENSE" "$TMP/GameData/VesselPOV/LICENSE.txt"
 (cd "$TMP" && zip -9 -qr "$OUTPUT_PATH" GameData)
 echo "Created $OUTPUT_PATH"

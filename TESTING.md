@@ -4,7 +4,9 @@
 - [ ] From a crewed craft with a usable IVA: C cycles stock exterior -> VesselPOV -> IVA -> stock exterior.
 - [ ] From a crewless/robotic craft: C cycles stock exterior -> VesselPOV -> stock exterior.
 - [ ] A crewed craft with no usable IVA interior falls back to stock exterior after VesselPOV.
-- [ ] C remains native while already in IVA, including any stock crew/internal camera controls.
+- [ ] From stock IVA, C goes to stock exterior and does not immediately re-enter VesselPOV.
+- [ ] From stock exterior, the next C press enters VesselPOV.
+- [ ] F8 remains a direct POV toggle from IVA or exterior.
 - [ ] F8 directly enters VesselPOV from stock exterior and from IVA.
 - [ ] F8 exits VesselPOV to the stock exterior.
 - [ ] V cycles stock camera perspectives in normal exterior view.
@@ -25,8 +27,9 @@
 - [ ] Look rotation resets when changing POV, exiting and re-entering POV.
 - [ ] Alt + wheel changes FOV without changing the selected view.
 - [ ] F7 toggles overlays on/off and the chosen state persists while cycling views.
-- [ ] Docking-port views show only a simple centre crosshair.
-- [ ] Front/aft views show pitch ladder, roll scale, Mach and altitude; values update while flying.
+- [ ] Docking-port views show a black outer crosshair stroke and white centre stroke.
+- [ ] With TUFX installed, docking-port camera imagery is fully desaturated; without TUFX, the crosshair remains black and white over the normal colour image.
+- [ ] Front/aft views show a pitch ladder and roll scale, with Mach left of the centre indicator, altitude to the right, and pitch/roll stacked below altitude.
 - [ ] Side/booster views show a subtle 5x5 reseau cross grid and MET timestamp.
 - [ ] Overlay remains visible at different resolutions and does not intercept flight controls.
 - [ ] Docking cameras look outward along blue/+Z, with 0.50 m offset.
