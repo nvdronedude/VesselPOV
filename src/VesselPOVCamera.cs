@@ -10,6 +10,9 @@ namespace VesselPOV
     public sealed class VesselPOVCamera : MonoBehaviour
     {
         private const string LockId = "VesselPOV_CameraModeKeys";
+        // Private lock bit (ControlTypes currently uses bits 0-20). Isolates C
+        // from V, which shares KSP's CAMERAMODES group in stock bindings.
+        private const ulong CameraModeLockMask = 1UL << 21;
         private const float SafetyMargin = 0.5f;
         private const float HullCameraMargin = 0.25f;
         private const float MinPovFov = 20f;
@@ -24,8 +27,9 @@ namespace VesselPOV
         private FlightCamera.Modes oldMode;
         private bool oldUpdateActive;
         private bool active, entering, locked;
-        private ulong originalCameraNextLockMask;
-        private bool cameraNextLockMaskCaptured;
+        private KeyBinding cameraModeBinding;
+        private ulong originalCameraModeInputLockMask;
+        private bool cameraModeInputLockCaptured;
         private Vessel vessel;
         private readonly List<View> views = new List<View>();
         private int index;
@@ -86,6 +90,7 @@ namespace VesselPOV
 
         private void Start()
         {
+            IsolateCameraModeBinding();
             GameEvents.OnCameraChange.Add(OnCameraModeChanged);
             UpdateLock();
 
@@ -103,7 +108,7 @@ namespace VesselPOV
                 locked = false;
             }
 
-            SetCameraNextPassThrough(false);
+            RestoreCameraModeBinding();
         }
 
         private static bool IsIvaMode(CameraManager.CameraMode mode)
@@ -271,16 +276,15 @@ namespace VesselPOV
             bool inFlight = HighLogic.LoadedScene == GameScenes.FLIGHT && !MapView.MapIsEnabled;
             CameraManager manager = CameraManager.Instance;
 
-            // Own C throughout the flight scene, including IVA, so KSP cannot
-            // process the same key press before VesselPOV routes the next state.
-            bool ownsCameraModeKey = manager != null &&
+            // Lock only the CAMERA_MODE binding with VesselPOV's private bit.
+            // CAMERA_NEXT keeps its stock CAMERAMODES mask, so V remains native
+            // in exterior and IVA while C is still reserved for VesselPOV.
+            bool wantLock = inFlight && manager != null &&
                 manager.currentCameraMode != CameraManager.CameraMode.Map;
-
-            bool wantLock = inFlight && ownsCameraModeKey;
 
             if (wantLock && !locked)
             {
-                InputLockManager.SetControlLock(ControlTypes.CAMERAMODES, LockId);
+                InputLockManager.SetControlLock((ControlTypes)CameraModeLockMask, LockId);
                 locked = true;
             }
             else if (!wantLock && locked)
@@ -288,33 +292,33 @@ namespace VesselPOV
                 InputLockManager.RemoveControlLock(LockId);
                 locked = false;
             }
-
-            // CAMERAMODES is a group lock shared by both C and V. While KSP is
-            // displaying a stock view, let its CAMERA_NEXT binding bypass only
-            // this one group bit, so stock perspective/IVA-crew switching still
-            // works. During POV/entry, restore the original mask: V is then
-            // consumed by VesselPOV to cycle its own views.
-            SetCameraNextPassThrough(wantLock && !active && !entering);
         }
 
-        private void SetCameraNextPassThrough(bool allowStockCameraNext)
+        private void IsolateCameraModeBinding()
         {
-            KeyBinding cameraNext = GameSettings.CAMERA_NEXT;
-            if (cameraNext == null)
+            KeyBinding binding = GameSettings.CAMERA_MODE;
+            if (binding == null)
                 return;
 
-            if (!cameraNextLockMaskCaptured)
-            {
-                originalCameraNextLockMask = cameraNext.inputLockMask;
-                cameraNextLockMaskCaptured = true;
-            }
+            cameraModeBinding = binding;
+            originalCameraModeInputLockMask = binding.inputLockMask;
+            cameraModeInputLockCaptured = true;
 
-            ulong desiredMask = originalCameraNextLockMask;
-            if (allowStockCameraNext)
-                desiredMask &= ~((ulong)ControlTypes.CAMERAMODES);
+            // Preserve any other lock categories on C, but replace the shared
+            // camera-group bit with a private one used only by CAMERA_MODE.
+            binding.inputLockMask =
+                (originalCameraModeInputLockMask & ~((ulong)ControlTypes.CAMERAMODES)) |
+                CameraModeLockMask;
+        }
 
-            if (cameraNext.inputLockMask != desiredMask)
-                cameraNext.inputLockMask = desiredMask;
+        private void RestoreCameraModeBinding()
+        {
+            if (!cameraModeInputLockCaptured || cameraModeBinding == null)
+                return;
+
+            cameraModeBinding.inputLockMask = originalCameraModeInputLockMask;
+            cameraModeBinding = null;
+            cameraModeInputLockCaptured = false;
         }
 
         private void BeginPov()
@@ -327,9 +331,8 @@ namespace VesselPOV
                 return;
 
             entering = true;
-            InputLockManager.SetControlLock(ControlTypes.CAMERAMODES, LockId);
+            InputLockManager.SetControlLock((ControlTypes)CameraModeLockMask, LockId);
             locked = true;
-            SetCameraNextPassThrough(false);
 
             if (CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight)
                 CameraManager.Instance.SetCameraFlight();
