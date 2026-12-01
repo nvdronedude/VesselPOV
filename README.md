@@ -16,10 +16,10 @@ Part-free camera plugin for Kerbal Space Program 1.12.5.
 
 ## Views and overlay presets
 - Each detected `ModuleDockingNode` has a black-and-white centre crosshair. When TUFX is installed and its post-processing layer is active on the flight camera, the docking-port image itself is desaturated using an optional ColorGrading volume. Without TUFX, the camera image remains in its normal colour but the reticle stays black-and-white.
-- Front and aft views use a compact fighter-style HUD: Mach to the left of the central attitude indicator, altitude to its right, and pitch/roll readouts stacked beneath altitude. The ladder moves with pitch and bank.
-- The booster re-entry and starboard side views use a 5x5 Apollo-style reseau grid of fine cross marks, a larger central mark and a small mission-elapsed-time readout.
+- Front and aft views use a compact fighter-style HUD: Mach with G-force beneath it on the left; altitude with climb/descent rate beneath it on the right; pitch/roll below. Telemetry is spaced farther from the ladder, which is hidden above 50 degrees of bank to prevent overlap. The ladder moves with pitch and bank.
+- The booster re-entry, dorsal aft and starboard side views use a 5x5 Apollo-style reseau grid of fine cross marks and a larger central mark. A small mission-time clock appears on every overlay preset; docking views also show pitch/roll values without an attitude ladder.
 - The overlay is monochrome white, transparent and optional. Press **F7** while in VesselPOV to toggle it. It draws only during the GUI repaint event and refreshes text/attitude data five times per second.
-- The booster camera now sits 0.25 m outside the calculated hull radius. The aft camera uses the farthest aft part-origin projection plus a part-size safety radius, rather than assuming the vessel root is at the centre of a tall craft.
+- The booster camera now sits 0.25 m outside the calculated hull radius. A second dorsal aft-looking camera is offset 90 degrees around the vessel's longitudinal axis; existing views are retained. The aft camera uses the farthest aft part-origin projection plus a part-size safety radius, rather than assuming the vessel root is at the centre of a tall craft.
 
 ## License
 The current source and documentation are licensed under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)**. See [LICENSE](LICENSE) for the full legal code. Earlier releases distributed under MIT retain their original license grant.
