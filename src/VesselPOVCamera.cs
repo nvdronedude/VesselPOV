@@ -15,6 +15,7 @@ namespace VesselPOV
         private const ulong CameraModeLockMask = 1UL << 30;
         private const float SafetyMargin = 0.5f;
         private const float HullCameraMargin = 0.10f;
+        private const float AftHudVerticalOffset = 0.75f;
         private const float MinPovFov = 20f;
         private const float MaxPovFov = 120f;
         private const float FovPerWheelNotch = 4f;
@@ -422,6 +423,7 @@ namespace VesselPOV
         private List<View> BuildViews(Vessel activeVessel)
         {
             List<View> result = new List<View>();
+            List<View> dockingViews = new List<View>();
             if (activeVessel == null || activeVessel.vesselTransform == null)
                 return result;
 
@@ -488,7 +490,7 @@ namespace VesselPOV
 
                     if (node != null)
                     {
-                        result.Add(new View(
+                        dockingViews.Add(new View(
                             "Docking Port - " + part.partInfo.title,
                             node,
                             new Vector3(0f, 0f, SafetyMargin),
@@ -499,6 +501,8 @@ namespace VesselPOV
                 }
             }
 
+            // Keep the forward flight HUD as index zero so entering VesselPOV
+            // always starts with the same familiar default view.
             AddVesselView(
                 result, "Front of Craft - Looking Forward", vesselAnchor,
                 center + forward * (frontRadius + SafetyMargin),
@@ -508,9 +512,13 @@ namespace VesselPOV
             float aftClearance = aftExtent + SafetyMargin;
             AddVesselView(
                 result, "Aft of Craft - Looking Aft", vesselAnchor,
-                center - forward * aftClearance,
+                center - forward * aftClearance + up * AftHudVerticalOffset,
                 Quaternion.LookRotation(-forward, up),
                 OverlayPreset.FlightHud);
+
+            // Docking views follow the two primary flight HUD views; they must
+            // never displace the forward HUD as the default POV on entry.
+            result.AddRange(dockingViews);
 
             // Mount one camera on the outer side-booster cluster and the other
             // on the central core. The dominant transverse spread determines
@@ -532,16 +540,45 @@ namespace VesselPOV
                 ? "Booster Re-entry Camera - Central Core, Looking Aft"
                 : "Booster Re-entry Camera - Dorsal Hull, Looking Aft";
 
-            Vector3 sideBoosterSurface = center + sideBoosterDirection * SupportRadius(size, sideBoosterDirection);
-            Vector3 centralCoreSurface = center + centralMountDirection * SupportRadius(size, centralMountDirection);
+            float sideBoosterStation = sideBoosterPart != null
+                ? Vector3.Dot(sideBoosterPart.transform.position - center, forward)
+                : 0f;
+            float centralCoreStation = centralCorePart != null
+                ? Vector3.Dot(centralCorePart.transform.position - center, forward)
+                : 0f;
+
+            // Resolve the live visual envelope only when the custom views are
+            // built. Cached renderer lists include procedural fairing geometry,
+            // which prefabSize on a small root satellite cannot represent.
+            Vector3 sideBoosterSurface;
+            Vector3 centralCoreSurface;
+            bool foundSideSurface;
+            bool foundCoreSurface;
+            FindVisualHullSurfacePoints(
+                activeVessel, center, forward,
+                sideBoosterDirection, sideBoosterStation,
+                centralMountDirection, centralCoreStation,
+                out foundSideSurface, out sideBoosterSurface,
+                out foundCoreSurface, out centralCoreSurface);
+
             float ignoredExtent;
             Vector3 selectedSurface;
-            if (sideBoosterPart != null &&
-                TryGetPartSupportPoint(sideBoosterPart, center, sideBoosterDirection, out ignoredExtent, out selectedSurface))
-                sideBoosterSurface = selectedSurface;
-            if (centralCorePart != null &&
-                TryGetPartSupportPoint(centralCorePart, center, centralMountDirection, out ignoredExtent, out selectedSurface))
-                centralCoreSurface = selectedSurface;
+            if (!foundSideSurface)
+            {
+                sideBoosterSurface = center + forward * sideBoosterStation +
+                    sideBoosterDirection * SupportRadius(size, sideBoosterDirection);
+                if (sideBoosterPart != null &&
+                    TryGetPartSupportPoint(sideBoosterPart, center, sideBoosterDirection, out ignoredExtent, out selectedSurface))
+                    sideBoosterSurface = selectedSurface;
+            }
+            if (!foundCoreSurface)
+            {
+                centralCoreSurface = center + forward * centralCoreStation +
+                    centralMountDirection * SupportRadius(size, centralMountDirection);
+                if (centralCorePart != null &&
+                    TryGetPartSupportPoint(centralCorePart, center, centralMountDirection, out ignoredExtent, out selectedSurface))
+                    centralCoreSurface = selectedSurface;
+            }
 
             Vector3 sideBoosterPosition = sideBoosterSurface + sideBoosterDirection * HullCameraMargin;
             Quaternion aftCameraRotation = Quaternion.LookRotation(-forward, aftCameraUp);
@@ -600,6 +637,93 @@ namespace VesselPOV
             return Mathf.Abs(direction.x) * half.x +
                    Mathf.Abs(direction.y) * half.y +
                    Mathf.Abs(direction.z) * half.z;
+        }
+
+        private static void FindVisualHullSurfacePoints(
+            Vessel activeVessel,
+            Vector3 origin,
+            Vector3 forward,
+            Vector3 sideDirection,
+            float sideStation,
+            Vector3 coreDirection,
+            float coreStation,
+            out bool foundSide,
+            out Vector3 sideSurface,
+            out bool foundCore,
+            out Vector3 coreSurface)
+        {
+            float sideExtent = float.NegativeInfinity;
+            float coreExtent = float.NegativeInfinity;
+            foundSide = false;
+            foundCore = false;
+            sideSurface = origin;
+            coreSurface = origin;
+
+            if (activeVessel == null || activeVessel.parts == null)
+                return;
+
+            // This work runs once when BuildViews creates the custom POV list,
+            // not per frame. KSP caches model renderer lists per part.
+            foreach (Part part in activeVessel.parts)
+            {
+                if (part == null || part.State == PartStates.DEAD)
+                    continue;
+
+                List<Renderer> renderers = part.FindModelRenderersCached();
+                if (renderers == null)
+                    continue;
+
+                for (int i = 0; i < renderers.Count; i++)
+                {
+                    Renderer renderer = renderers[i];
+                    if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                        continue;
+
+                    Bounds bounds = renderer.bounds;
+                    if (bounds.size.sqrMagnitude < 0.0001f)
+                        continue;
+
+                    Vector3 extents = bounds.extents;
+                    float longitudinalCenter = Vector3.Dot(bounds.center - origin, forward);
+                    float longitudinalRadius =
+                        Mathf.Abs(forward.x) * extents.x +
+                        Mathf.Abs(forward.y) * extents.y +
+                        Mathf.Abs(forward.z) * extents.z;
+
+                    if (sideStation >= longitudinalCenter - longitudinalRadius - 0.25f &&
+                        sideStation <= longitudinalCenter + longitudinalRadius + 0.25f)
+                    {
+                        float support = Vector3.Dot(bounds.center - origin, sideDirection) +
+                            Mathf.Abs(sideDirection.x) * extents.x +
+                            Mathf.Abs(sideDirection.y) * extents.y +
+                            Mathf.Abs(sideDirection.z) * extents.z;
+                        if (!foundSide || support > sideExtent)
+                        {
+                            sideExtent = support;
+                            foundSide = true;
+                        }
+                    }
+
+                    if (coreStation >= longitudinalCenter - longitudinalRadius - 0.25f &&
+                        coreStation <= longitudinalCenter + longitudinalRadius + 0.25f)
+                    {
+                        float support = Vector3.Dot(bounds.center - origin, coreDirection) +
+                            Mathf.Abs(coreDirection.x) * extents.x +
+                            Mathf.Abs(coreDirection.y) * extents.y +
+                            Mathf.Abs(coreDirection.z) * extents.z;
+                        if (!foundCore || support > coreExtent)
+                        {
+                            coreExtent = support;
+                            foundCore = true;
+                        }
+                    }
+                }
+            }
+
+            if (foundSide)
+                sideSurface = origin + forward * sideStation + sideDirection * sideExtent;
+            if (foundCore)
+                coreSurface = origin + forward * coreStation + coreDirection * coreExtent;
         }
 
         private static bool FindHullCameraMounts(
