@@ -2,7 +2,8 @@
 
 Part-free camera plugin for Kerbal Space Program 1.12.5.
 
-**[⬇ Download the latest installable ZIP](https://github.com/nvdronedude/VesselPOV/raw/refs/heads/main/downloads/VesselPOV-GameData-KSP-1.12.5.zip)**
+**[⬇ Download the latest installable ZIP](https://github.com/nvdronedude/VesselPOV/raw/refs/heads/main/downloads/VesselPOV-GameData-KSP-1.12.5.zip)**  
+<sub>Current version: 0.1.17 · KSP 1.12.5</sub>
 
 The direct-download file is refreshed automatically whenever a version tag (`vX.Y.Z`) is built successfully. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
 
