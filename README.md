@@ -2,6 +2,10 @@
 
 Part-free camera plugin for Kerbal Space Program 1.12.5.
 
+**[⬇ Download the latest installable ZIP](https://github.com/nvdronedude/VesselPOV/raw/refs/heads/main/downloads/VesselPOV-GameData-KSP-1.12.5.zip)**
+
+The direct-download file is refreshed automatically whenever a version tag (`vX.Y.Z`) is built successfully. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
+
 ## Controls
 - **C** cycles the camera modes: stock exterior → VesselPOV → stock IVA (when the vessel has crew and a usable IVA) → stock exterior.
 - On an **uncrewed craft**, C cycles stock exterior → VesselPOV → stock exterior; it never tries to open an unavailable IVA.
@@ -35,4 +39,4 @@ Front/aft exterior positions use KSP's maintained `Vessel.vesselSize` bounds. Th
 Positions are calculated from the active vessel's reference orientation and KSP's maintained bounds; hull-mounted offsets additionally use per-part prefab dimensions. No Kerbin/Earth radius or absolute planetary origin is hard-coded, so RSS/custom planetary systems use the same vessel transforms and bounds supplied by KSP.
 
 ## Build and install
-GitHub Actions compiles against KSP 1.12.5 reference assemblies and publishes an installable `GameData` ZIP. Extract that ZIP into the KSP installation directory. Breaking Ground and Making History require no separate setup.
+GitHub Actions compiles against KSP 1.12.5 reference assemblies and publishes an installable `GameData` ZIP. A successful build from a version tag (`vX.Y.Z`) also refreshes the permanent direct-download file linked at the top of this README. Extract the ZIP into the KSP installation directory. Breaking Ground and Making History require no separate setup.
