@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.16
+- Moved both hull-mounted aft views to within a 0.10 m clearance of the estimated local hull surface, using each part's oriented prefab dimensions instead of the full-vessel bounding box.
+- Moved docking pitch/roll readouts into the flight HUD's right-side telemetry column to avoid KSP's stock lower-left HUD.
+- Moved the mission-time clock to the top-right with a larger screen margin on every overlay preset.
+- Kept the pitch ladder visible at all bank angles, rotating it with the attitude; expanded the fixed bank scale and pointer to cover up to 90 degrees.
+
 ## 0.1.15
 - Expanded the forward/aft flight HUD with G-force below Mach and vertical climb/descent rate below altitude; moved telemetry outward and hide the pitch ladder above 50 degrees of bank to prevent overlap.
 - Added the mission-time clock to every overlay preset.
