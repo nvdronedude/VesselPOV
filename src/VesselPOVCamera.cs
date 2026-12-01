@@ -445,8 +445,10 @@ namespace VesselPOV
             float aftRadius = SupportRadius(size, -forward);
             float sideRadius = SupportRadius(size, right);
             float aftExtent = aftRadius;
-            float starboardHullExtent = 0f;
-            float dorsalHullExtent = 0f;
+            float starboardHullExtent = float.NegativeInfinity;
+            float dorsalHullExtent = float.NegativeInfinity;
+            Vector3 starboardHullSurfacePoint = center + right * sideRadius;
+            Vector3 dorsalHullSurfacePoint = center + up * SupportRadius(size, up);
 
             Transform vesselAnchor = activeVessel.ReferenceTransform != null
                 ? activeVessel.ReferenceTransform
@@ -472,13 +474,23 @@ namespace VesselPOV
                         Vector3.Dot(center - part.transform.position, forward) + partRadius;
                     aftExtent = Mathf.Max(aftExtent, partAftExtent);
 
-                    // Estimate the actual starboard and dorsal hull envelope from
-                    // each part's oriented prefab dimensions. This avoids placing
-                    // a camera at the corner of the vessel-wide bounding box.
-                    starboardHullExtent = Mathf.Max(
-                        starboardHullExtent, PartSupportExtent(part, center, right));
-                    dorsalHullExtent = Mathf.Max(
-                        dorsalHullExtent, PartSupportExtent(part, center, up));
+                    // Find a real part-surface point along each lateral axis. The
+                    // part dimensions are projected in that part's own orientation,
+                    // avoiding the vessel-wide AABB and keeping the camera on the hull.
+                    float partExtent;
+                    Vector3 partSurfacePoint;
+                    if (TryGetPartSupportPoint(part, center, right, out partExtent, out partSurfacePoint) &&
+                        partExtent > starboardHullExtent)
+                    {
+                        starboardHullExtent = partExtent;
+                        starboardHullSurfacePoint = partSurfacePoint;
+                    }
+                    if (TryGetPartSupportPoint(part, center, up, out partExtent, out partSurfacePoint) &&
+                        partExtent > dorsalHullExtent)
+                    {
+                        dorsalHullExtent = partExtent;
+                        dorsalHullSurfacePoint = partSurfacePoint;
+                    }
                 }
 
                 if (part.Modules == null)
@@ -522,10 +534,7 @@ namespace VesselPOV
 
             // Falcon 9 booster/re-entry angle: mounted close to the starboard hull,
             // slightly forward of mid-stage, looking aft and slightly inward/down.
-            Vector3 boosterPosition =
-                center +
-                right * (starboardHullExtent + HullCameraMargin) +
-                forward * (frontRadius * 0.20f);
+            Vector3 boosterPosition = starboardHullSurfacePoint + right * HullCameraMargin;
 
             Vector3 boosterDirection = (-forward - right * 0.16f - up * 0.08f).normalized;
             AddVesselView(
@@ -537,10 +546,7 @@ namespace VesselPOV
             // Second aft-looking hull camera, rotated 90 degrees around the
             // vessel's longitudinal axis from the starboard-mounted view.
             // This dorsal position frames a different section of the vehicle.
-            Vector3 dorsalPosition =
-                center +
-                up * (dorsalHullExtent + HullCameraMargin) +
-                forward * (frontRadius * 0.20f);
+            Vector3 dorsalPosition = dorsalHullSurfacePoint + up * HullCameraMargin;
             Vector3 dorsalDirection = (-forward - up * 0.16f - right * 0.08f).normalized;
             AddVesselView(
                 result, "Booster Re-entry Camera - Dorsal, Looking Aft", vesselAnchor,
@@ -572,23 +578,45 @@ namespace VesselPOV
                    Mathf.Abs(direction.z) * half.z;
         }
 
-        private static float PartSupportExtent(Part part, Vector3 origin, Vector3 direction)
+        private static bool TryGetPartSupportPoint(
+            Part part,
+            Vector3 origin,
+            Vector3 direction,
+            out float extent,
+            out Vector3 surfacePoint)
         {
+            extent = 0f;
+            surfacePoint = origin;
             if (part == null || part.transform == null)
-                return 0f;
+                return false;
 
+            Transform partTransform = part.transform;
             Vector3 dimensions = part.prefabSize;
             if (dimensions.sqrMagnitude < 0.01f)
-                return Vector3.Dot(part.transform.position - origin, direction) + 0.5f;
+            {
+                surfacePoint = partTransform.position + direction * 0.5f;
+                extent = Vector3.Dot(surfacePoint - origin, direction);
+                return true;
+            }
 
             Vector3 half = dimensions * (0.5f * Mathf.Max(0.1f, part.rescaleFactor));
-            Transform partTransform = part.transform;
-            float support =
-                Mathf.Abs(Vector3.Dot(direction, partTransform.right)) * half.x +
-                Mathf.Abs(Vector3.Dot(direction, partTransform.up)) * half.y +
-                Mathf.Abs(Vector3.Dot(direction, partTransform.forward)) * half.z;
+            Vector3 offset = Vector3.zero;
+            float localRight = Vector3.Dot(direction, partTransform.right);
+            float localUp = Vector3.Dot(direction, partTransform.up);
+            float localForward = Vector3.Dot(direction, partTransform.forward);
 
-            return Vector3.Dot(partTransform.position - origin, direction) + support;
+            // Move to the centre of the face facing the requested direction.
+            // Only axes with a meaningful projection contribute to the surface point.
+            if (Mathf.Abs(localRight) > 0.0001f)
+                offset += partTransform.right * (localRight > 0f ? half.x : -half.x);
+            if (Mathf.Abs(localUp) > 0.0001f)
+                offset += partTransform.up * (localUp > 0f ? half.y : -half.y);
+            if (Mathf.Abs(localForward) > 0.0001f)
+                offset += partTransform.forward * (localForward > 0f ? half.z : -half.z);
+
+            surfacePoint = partTransform.position + offset;
+            extent = Vector3.Dot(surfacePoint - origin, direction);
+            return true;
         }
 
         private static Quaternion GetVesselFacingRotation(Vessel activeVessel)
