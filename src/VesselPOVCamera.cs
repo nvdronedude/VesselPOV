@@ -14,7 +14,7 @@ namespace VesselPOV
         // Isolates C without locking V or any stock action-group control.
         private const ulong CameraModeLockMask = 1UL << 30;
         private const float SafetyMargin = 0.5f;
-        private const float HullCameraMargin = 0.25f;
+        private const float HullCameraMargin = 0.10f;
         private const float MinPovFov = 20f;
         private const float MaxPovFov = 120f;
         private const float FovPerWheelNotch = 4f;
@@ -445,6 +445,8 @@ namespace VesselPOV
             float aftRadius = SupportRadius(size, -forward);
             float sideRadius = SupportRadius(size, right);
             float aftExtent = aftRadius;
+            float starboardHullExtent = 0f;
+            float dorsalHullExtent = 0f;
 
             Transform vesselAnchor = activeVessel.ReferenceTransform != null
                 ? activeVessel.ReferenceTransform
@@ -469,6 +471,14 @@ namespace VesselPOV
                     float partAftExtent =
                         Vector3.Dot(center - part.transform.position, forward) + partRadius;
                     aftExtent = Mathf.Max(aftExtent, partAftExtent);
+
+                    // Estimate the actual starboard and dorsal hull envelope from
+                    // each part's oriented prefab dimensions. This avoids placing
+                    // a camera at the corner of the vessel-wide bounding box.
+                    starboardHullExtent = Mathf.Max(
+                        starboardHullExtent, PartSupportExtent(part, center, right));
+                    dorsalHullExtent = Mathf.Max(
+                        dorsalHullExtent, PartSupportExtent(part, center, up));
                 }
 
                 if (part.Modules == null)
@@ -514,7 +524,7 @@ namespace VesselPOV
             // slightly forward of mid-stage, looking aft and slightly inward/down.
             Vector3 boosterPosition =
                 center +
-                right * (sideRadius + HullCameraMargin) +
+                right * (starboardHullExtent + HullCameraMargin) +
                 forward * (frontRadius * 0.20f);
 
             Vector3 boosterDirection = (-forward - right * 0.16f - up * 0.08f).normalized;
@@ -529,7 +539,7 @@ namespace VesselPOV
             // This dorsal position frames a different section of the vehicle.
             Vector3 dorsalPosition =
                 center +
-                up * (SupportRadius(size, up) + HullCameraMargin) +
+                up * (dorsalHullExtent + HullCameraMargin) +
                 forward * (frontRadius * 0.20f);
             Vector3 dorsalDirection = (-forward - up * 0.16f - right * 0.08f).normalized;
             AddVesselView(
@@ -560,6 +570,25 @@ namespace VesselPOV
             return Mathf.Abs(direction.x) * half.x +
                    Mathf.Abs(direction.y) * half.y +
                    Mathf.Abs(direction.z) * half.z;
+        }
+
+        private static float PartSupportExtent(Part part, Vector3 origin, Vector3 direction)
+        {
+            if (part == null || part.transform == null)
+                return 0f;
+
+            Vector3 dimensions = part.prefabSize;
+            if (dimensions.sqrMagnitude < 0.01f)
+                return Vector3.Dot(part.transform.position - origin, direction) + 0.5f;
+
+            Vector3 half = dimensions * (0.5f * Mathf.Max(0.1f, part.rescaleFactor));
+            Transform partTransform = part.transform;
+            float support =
+                Mathf.Abs(Vector3.Dot(direction, partTransform.right)) * half.x +
+                Mathf.Abs(Vector3.Dot(direction, partTransform.up)) * half.y +
+                Mathf.Abs(Vector3.Dot(direction, partTransform.forward)) * half.z;
+
+            return Vector3.Dot(partTransform.position - origin, direction) + support;
         }
 
         private static Quaternion GetVesselFacingRotation(Vessel activeVessel)
@@ -1199,9 +1228,9 @@ namespace VesselPOV
             // Mach and altitude flank the centre attitude indicator. Pitch and
             // roll are stacked just below altitude on the right, like compact
             // fighter-aircraft repeater data rather than screen-corner captions.
-            // Move telemetry farther from the ladder. When the vehicle is
-            // steeply banked, hide the ladder rather than letting its rotated
-            // marks and labels collide with the fixed telemetry blocks.
+            // Keep the telemetry blocks outside the central attitude display.
+            // The ladder remains visible and rotates through the full bank range,
+            // as on a fighter HUD, around a fixed boresight reference.
             float leftX = centerX - 292f * scale;
             float rightX = centerX + 150f * scale;
             GUI.Label(
@@ -1232,8 +1261,7 @@ namespace VesselPOV
                 overlayRollText,
                 overlayTextStyle);
 
-            if (Mathf.Abs(overlayRoll) <= 50f)
-                DrawPitchLadder(scale);
+            DrawPitchLadder(scale);
         }
 
         private void DrawPitchLadder(float scale)
@@ -1297,15 +1325,17 @@ namespace VesselPOV
             // Small bank scale above the ladder, with a pointer for current roll.
             GUI.color = new Color(1f, 1f, 1f, 0.72f);
             float bankY = centerY - 112f * scale;
-            float bankHalfWidth = 47f * scale;
+            float bankHalfWidth = 52f * scale;
             DrawOverlayLine(centerX - bankHalfWidth, bankY, centerX + bankHalfWidth, bankY, thickness);
-            for (int bank = -30; bank <= 30; bank += 10)
+            for (int bank = -90; bank <= 90; bank += 15)
             {
-                float x = centerX + bank * (bankHalfWidth / 30f);
-                float tickHeight = bank == 0 ? 9f : 5f;
+                float x = centerX + bank * (bankHalfWidth / 90f);
+                int magnitude = Mathf.Abs(bank);
+                float tickHeight = magnitude == 0 ? 9f :
+                    (magnitude == 30 || magnitude == 45 || magnitude == 60 || magnitude == 90 ? 7f : 4f);
                 DrawOverlayLine(x, bankY, x, bankY + tickHeight * scale, thickness);
             }
-            float pointerX = centerX + Mathf.Clamp(overlayRoll, -30f, 30f) * (bankHalfWidth / 30f);
+            float pointerX = centerX + Mathf.Clamp(overlayRoll, -90f, 90f) * (bankHalfWidth / 90f);
             DrawOverlayLine(pointerX - 4f * scale, bankY - 6f * scale, pointerX, bankY - 1f * scale, thickness);
             DrawOverlayLine(pointerX, bankY - 1f * scale, pointerX + 4f * scale, bankY - 6f * scale, thickness);
         }
@@ -1336,18 +1366,24 @@ namespace VesselPOV
 
         private void DrawDockingAttitude(float scale)
         {
+            // Match the flight HUD's right-side telemetry column instead of
+            // occupying the lower-left area used by KSP's stock flight HUD.
             GUI.color = new Color(1f, 1f, 1f, 0.78f);
-            float x = 18f * scale;
-            float y = Screen.height - 56f * scale;
-            GUI.Label(new Rect(x, y, 120f * scale, 18f * scale), overlayPitchText, overlayTextStyle);
-            GUI.Label(new Rect(x, y + 20f * scale, 120f * scale, 18f * scale), overlayRollText, overlayTextStyle);
+            float centerX = Screen.width * 0.5f;
+            float centerY = Screen.height * 0.53f;
+            float x = centerX + 150f * scale;
+            float y = centerY + 34f * scale;
+            GUI.Label(new Rect(x, y, 128f * scale, 18f * scale), overlayPitchText, overlayTextStyle);
+            GUI.Label(new Rect(x, y + 21f * scale, 128f * scale, 18f * scale), overlayRollText, overlayTextStyle);
         }
 
         private void DrawMissionClock(float scale)
         {
             GUI.color = new Color(1f, 1f, 1f, 0.72f);
+            const float rightMargin = 28f;
+            const float topMargin = 22f;
             GUI.Label(
-                new Rect(Screen.width - 150f * scale, Screen.height - 32f * scale,
+                new Rect(Screen.width - (rightMargin + 132f) * scale, topMargin * scale,
                          132f * scale, 18f * scale),
                 overlayMissionTimeText,
                 overlaySmallTextStyle);
