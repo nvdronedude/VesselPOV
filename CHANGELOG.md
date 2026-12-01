@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.18
+- Hull-mounted aft camera offsets are now calculated from the live cached renderer bounds of the current vessel, including procedural fairing geometry. The widest visible cross-section is resolved when the custom views are built, so a small satellite root no longer leaves the camera inside its enclosing fairing.
+- The geometry pass runs once when entering VesselPOV, not per frame; the existing part-size/vessel-bounds calculation remains as a fallback when no usable renderer bounds are found.
+- Shifted the aft flight-HUD camera 0.75 m toward vessel-up to keep it clear of the main engine plume.
+- Guaranteed that the forward flight HUD is the first/default view, ahead of docking-port views.
+
 ## 0.1.17
 - Corrected both hull-mounted aft camera orientations so their optical axes point exactly aft along the vessel longitudinal centerline, without the previous slight up/down/inward aiming offsets.
 - Reworked the two hull-view mounts to select actual part anchors: one attaches to the outer side-booster cluster and the other to a central-core part when a side-booster layout is detected.
