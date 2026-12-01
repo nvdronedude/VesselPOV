@@ -5,7 +5,7 @@ Part-free camera plugin for Kerbal Space Program 1.12.5.
 **[⬇ Download the latest installable ZIP](https://github.com/nvdronedude/VesselPOV/raw/refs/heads/main/downloads/VesselPOV-GameData-KSP-1.12.5.zip)**  
 <sub>Current version: 0.1.18 · KSP 1.12.5</sub>
 
-The direct-download file is refreshed automatically whenever a version tag (`vX.Y.Z`) is built successfully. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
+The direct-download file is refreshed automatically from the successful GameData build whenever a version tag (`vX.Y.Z`) is published. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
 
 ## Controls
 - **C** cycles the camera modes: stock exterior → VesselPOV → stock IVA (when the vessel has crew and a usable IVA) → stock exterior.
