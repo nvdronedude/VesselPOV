@@ -1,4 +1,4 @@
-VesselPOV 0.1.14 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.15 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close KSP.
