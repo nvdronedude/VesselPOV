@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.17
+- Corrected both hull-mounted aft camera orientations so their optical axes point exactly aft along the vessel longitudinal centerline, without the previous slight up/down/inward aiming offsets.
+- Reworked the two hull-view mounts to select actual part anchors: one attaches to the outer side-booster cluster and the other to a central-core part when a side-booster layout is detected.
+- Automatically detects whether side boosters are arranged along vessel-right or vessel-up, swapping the outer-booster and central-core mounting axes accordingly. The central-core view looks aft with the side boosters framed to either side.
+- On single-core craft without a distinct side-booster layout, retains the conventional starboard and dorsal hull views, now parented directly to selected mid-body parts.
+
 ## 0.1.16
 - Moved both hull-mounted aft views to within a 0.10 m clearance of the estimated local hull surface, using each part's oriented prefab dimensions instead of the full-vessel bounding box.
 - Moved docking pitch/roll readouts into the flight HUD's right-side telemetry column to avoid KSP's stock lower-left HUD.
