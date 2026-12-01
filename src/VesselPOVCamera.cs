@@ -540,24 +540,16 @@ namespace VesselPOV
                 ? "Booster Re-entry Camera - Central Core, Looking Aft"
                 : "Booster Re-entry Camera - Dorsal Hull, Looking Aft";
 
-            float sideBoosterStation = sideBoosterPart != null
-                ? Vector3.Dot(sideBoosterPart.transform.position - center, forward)
-                : 0f;
-            float centralCoreStation = centralCorePart != null
-                ? Vector3.Dot(centralCorePart.transform.position - center, forward)
-                : 0f;
-
-            // Resolve the live visual envelope only when the custom views are
-            // built. Cached renderer lists include procedural fairing geometry,
-            // which prefabSize on a small root satellite cannot represent.
+            // Resolve the live widest point along each mount direction when the
+            // custom views are built. This also sees the deployed fairing mesh,
+            // even when a small satellite is the vessel root or central anchor.
             Vector3 sideBoosterSurface;
             Vector3 centralCoreSurface;
             bool foundSideSurface;
             bool foundCoreSurface;
             FindVisualHullSurfacePoints(
                 activeVessel, center, forward,
-                sideBoosterDirection, sideBoosterStation,
-                centralMountDirection, centralCoreStation,
+                sideBoosterDirection, centralMountDirection,
                 out foundSideSurface, out sideBoosterSurface,
                 out foundCoreSurface, out centralCoreSurface);
 
@@ -565,7 +557,7 @@ namespace VesselPOV
             Vector3 selectedSurface;
             if (!foundSideSurface)
             {
-                sideBoosterSurface = center + forward * sideBoosterStation +
+                sideBoosterSurface = center +
                     sideBoosterDirection * SupportRadius(size, sideBoosterDirection);
                 if (sideBoosterPart != null &&
                     TryGetPartSupportPoint(sideBoosterPart, center, sideBoosterDirection, out ignoredExtent, out selectedSurface))
@@ -573,7 +565,7 @@ namespace VesselPOV
             }
             if (!foundCoreSurface)
             {
-                centralCoreSurface = center + forward * centralCoreStation +
+                centralCoreSurface = center +
                     centralMountDirection * SupportRadius(size, centralMountDirection);
                 if (centralCorePart != null &&
                     TryGetPartSupportPoint(centralCorePart, center, centralMountDirection, out ignoredExtent, out selectedSurface))
@@ -644,9 +636,7 @@ namespace VesselPOV
             Vector3 origin,
             Vector3 forward,
             Vector3 sideDirection,
-            float sideStation,
             Vector3 coreDirection,
-            float coreStation,
             out bool foundSide,
             out Vector3 sideSurface,
             out bool foundCore,
@@ -654,6 +644,8 @@ namespace VesselPOV
         {
             float sideExtent = float.NegativeInfinity;
             float coreExtent = float.NegativeInfinity;
+            float sideStation = 0f;
+            float coreStation = 0f;
             foundSide = false;
             foundCore = false;
             sideSurface = origin;
@@ -663,7 +655,9 @@ namespace VesselPOV
                 return;
 
             // This work runs once when BuildViews creates the custom POV list,
-            // not per frame. KSP caches model renderer lists per part.
+            // not per frame. KSP caches model renderer lists per part. The
+            // longitudinal location follows the renderer that sets each widest
+            // support, rather than assuming the root or central part is centered.
             foreach (Part part in activeVessel.parts)
             {
                 if (part == null || part.State == PartStates.DEAD)
@@ -685,37 +679,27 @@ namespace VesselPOV
 
                     Vector3 extents = bounds.extents;
                     float longitudinalCenter = Vector3.Dot(bounds.center - origin, forward);
-                    float longitudinalRadius =
-                        Mathf.Abs(forward.x) * extents.x +
-                        Mathf.Abs(forward.y) * extents.y +
-                        Mathf.Abs(forward.z) * extents.z;
 
-                    if (sideStation >= longitudinalCenter - longitudinalRadius - 0.25f &&
-                        sideStation <= longitudinalCenter + longitudinalRadius + 0.25f)
+                    float sideSupport = Vector3.Dot(bounds.center - origin, sideDirection) +
+                        Mathf.Abs(sideDirection.x) * extents.x +
+                        Mathf.Abs(sideDirection.y) * extents.y +
+                        Mathf.Abs(sideDirection.z) * extents.z;
+                    if (!foundSide || sideSupport > sideExtent)
                     {
-                        float support = Vector3.Dot(bounds.center - origin, sideDirection) +
-                            Mathf.Abs(sideDirection.x) * extents.x +
-                            Mathf.Abs(sideDirection.y) * extents.y +
-                            Mathf.Abs(sideDirection.z) * extents.z;
-                        if (!foundSide || support > sideExtent)
-                        {
-                            sideExtent = support;
-                            foundSide = true;
-                        }
+                        sideExtent = sideSupport;
+                        sideStation = longitudinalCenter;
+                        foundSide = true;
                     }
 
-                    if (coreStation >= longitudinalCenter - longitudinalRadius - 0.25f &&
-                        coreStation <= longitudinalCenter + longitudinalRadius + 0.25f)
+                    float coreSupport = Vector3.Dot(bounds.center - origin, coreDirection) +
+                        Mathf.Abs(coreDirection.x) * extents.x +
+                        Mathf.Abs(coreDirection.y) * extents.y +
+                        Mathf.Abs(coreDirection.z) * extents.z;
+                    if (!foundCore || coreSupport > coreExtent)
                     {
-                        float support = Vector3.Dot(bounds.center - origin, coreDirection) +
-                            Mathf.Abs(coreDirection.x) * extents.x +
-                            Mathf.Abs(coreDirection.y) * extents.y +
-                            Mathf.Abs(coreDirection.z) * extents.z;
-                        if (!foundCore || support > coreExtent)
-                        {
-                            coreExtent = support;
-                            foundCore = true;
-                        }
+                        coreExtent = coreSupport;
+                        coreStation = longitudinalCenter;
+                        foundCore = true;
                     }
                 }
             }
