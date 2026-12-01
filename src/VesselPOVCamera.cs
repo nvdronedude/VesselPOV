@@ -580,7 +580,7 @@ namespace VesselPOV
 
             Debug.Log(
                 "[VesselPOV] Hull camera arrangement: " +
-                (hasSideBoosterLayout ? "side boosters along " + (sideBoosterDirection.y != 0f ? "vessel-up" : "vessel-right") : "single-core/default") +
+                (hasSideBoosterLayout ? "side boosters along " + (Mathf.Abs(Vector3.Dot(sideBoosterDirection, up)) > 0.5f ? "vessel-up" : "vessel-right") : "single-core/default") +
                 "; outer anchor=" + (sideBoosterPart != null ? sideBoosterPart.partInfo.title : "vessel") +
                 "; core anchor=" + (centralCorePart != null ? centralCorePart.partInfo.title : "vessel") + ".");
 
