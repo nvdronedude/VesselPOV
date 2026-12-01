@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.15
+- Expanded the forward/aft flight HUD with G-force below Mach and vertical climb/descent rate below altitude; moved telemetry outward and hide the pitch ladder above 50 degrees of bank to prevent overlap.
+- Added the mission-time clock to every overlay preset.
+- Added pitch and roll readouts to docking-port overlays without adding a ladder.
+- Added a second dorsal hull-mounted aft-looking camera, rotated 90 degrees around the vessel's longitudinal axis from the existing starboard booster camera. Existing views remain unchanged.
+
 ## 0.1.14
 - Replaced the shared CAMERAMODES lock with a private lock bit applied only to the CAMERA_MODE (C) binding. CAMERA_NEXT (V) is left completely untouched, restoring native stock camera perspective cycling and IVA crew switching while preserving VesselPOV's C cycle.
 
