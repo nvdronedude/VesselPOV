@@ -443,12 +443,7 @@ namespace VesselPOV
             // distance without allocating renderer/collider arrays.
             float frontRadius = SupportRadius(size, forward);
             float aftRadius = SupportRadius(size, -forward);
-            float sideRadius = SupportRadius(size, right);
             float aftExtent = aftRadius;
-            float starboardHullExtent = float.NegativeInfinity;
-            float dorsalHullExtent = float.NegativeInfinity;
-            Vector3 starboardHullSurfacePoint = center + right * sideRadius;
-            Vector3 dorsalHullSurfacePoint = center + up * SupportRadius(size, up);
 
             Transform vesselAnchor = activeVessel.ReferenceTransform != null
                 ? activeVessel.ReferenceTransform
@@ -474,23 +469,9 @@ namespace VesselPOV
                         Vector3.Dot(center - part.transform.position, forward) + partRadius;
                     aftExtent = Mathf.Max(aftExtent, partAftExtent);
 
-                    // Find an estimated part-surface point along each lateral axis.
-                    // The part dimensions are projected in that part's own orientation,
-                    // avoiding the vessel-wide AABB and keeping the camera on the hull.
-                    float partExtent;
-                    Vector3 partSurfacePoint;
-                    if (TryGetPartSupportPoint(part, center, right, out partExtent, out partSurfacePoint) &&
-                        partExtent > starboardHullExtent)
-                    {
-                        starboardHullExtent = partExtent;
-                        starboardHullSurfacePoint = partSurfacePoint;
-                    }
-                    if (TryGetPartSupportPoint(part, center, up, out partExtent, out partSurfacePoint) &&
-                        partExtent > dorsalHullExtent)
-                    {
-                        dorsalHullExtent = partExtent;
-                        dorsalHullSurfacePoint = partSurfacePoint;
-                    }
+                    // Hull-camera mounts are selected after collecting the part set.
+                    // Keep the aft endpoint calculation here separate from the
+                    // transverse core/booster selection.
                 }
 
                 if (part.Modules == null)
@@ -532,27 +513,58 @@ namespace VesselPOV
                 Quaternion.LookRotation(-forward, up),
                 OverlayPreset.FlightHud);
 
-            // Falcon 9 booster/re-entry angle: mounted directly on the outer
-            // starboard face, looking aft and slightly inward/down.
-            Vector3 boosterPosition = starboardHullSurfacePoint + right * HullCameraMargin;
+            // Mount one camera on the outer side-booster cluster and the other
+            // on the central core. The dominant transverse spread determines
+            // whether the boosters are arranged along vessel-right or vessel-up.
+            Part sideBoosterPart;
+            Part centralCorePart;
+            Vector3 sideBoosterDirection;
+            Vector3 centralMountDirection;
+            Vector3 aftCameraUp;
+            FindHullCameraMounts(
+                activeVessel, center, forward, right, up,
+                out sideBoosterPart, out sideBoosterDirection,
+                out centralCorePart, out centralMountDirection, out aftCameraUp);
 
-            Vector3 boosterDirection = (-forward - right * 0.16f - up * 0.08f).normalized;
-            AddVesselView(
-                result, "Booster Re-entry Camera - Hull Mounted, Looking Aft", vesselAnchor,
-                boosterPosition,
-                Quaternion.LookRotation(boosterDirection, up),
-                OverlayPreset.ApolloReseau);
+            Vector3 sideBoosterSurface = center + sideBoosterDirection * SupportRadius(size, sideBoosterDirection);
+            Vector3 centralCoreSurface = center + centralMountDirection * SupportRadius(size, centralMountDirection);
+            float ignoredExtent;
+            Vector3 selectedSurface;
+            if (sideBoosterPart != null &&
+                TryGetPartSupportPoint(sideBoosterPart, center, sideBoosterDirection, out ignoredExtent, out selectedSurface))
+                sideBoosterSurface = selectedSurface;
+            if (centralCorePart != null &&
+                TryGetPartSupportPoint(centralCorePart, center, centralMountDirection, out ignoredExtent, out selectedSurface))
+                centralCoreSurface = selectedSurface;
 
-            // Second aft-looking hull camera, rotated 90 degrees around the
-            // vessel's longitudinal axis from the starboard-mounted view.
-            // This dorsal position frames a different section of the vehicle.
-            Vector3 dorsalPosition = dorsalHullSurfacePoint + up * HullCameraMargin;
-            Vector3 dorsalDirection = (-forward - up * 0.16f - right * 0.08f).normalized;
-            AddVesselView(
-                result, "Booster Re-entry Camera - Dorsal, Looking Aft", vesselAnchor,
-                dorsalPosition,
-                Quaternion.LookRotation(dorsalDirection, -right),
-                OverlayPreset.ApolloReseau);
+            Vector3 sideBoosterPosition = sideBoosterSurface + sideBoosterDirection * HullCameraMargin;
+            Quaternion aftCameraRotation = Quaternion.LookRotation(-forward, aftCameraUp);
+            if (sideBoosterPart != null)
+            {
+                AddPartMountedView(
+                    result, "Booster Re-entry Camera - Outer Booster, Looking Aft",
+                    sideBoosterPart, sideBoosterPosition, aftCameraRotation, OverlayPreset.ApolloReseau);
+            }
+            else
+            {
+                AddVesselView(
+                    result, "Booster Re-entry Camera - Outer Booster, Looking Aft", vesselAnchor,
+                    sideBoosterPosition, aftCameraRotation, OverlayPreset.ApolloReseau);
+            }
+
+            Vector3 centralCorePosition = centralCoreSurface + centralMountDirection * HullCameraMargin;
+            if (centralCorePart != null)
+            {
+                AddPartMountedView(
+                    result, "Booster Re-entry Camera - Central Core, Looking Aft",
+                    centralCorePart, centralCorePosition, aftCameraRotation, OverlayPreset.ApolloReseau);
+            }
+            else
+            {
+                AddVesselView(
+                    result, "Booster Re-entry Camera - Central Core, Looking Aft", vesselAnchor,
+                    centralCorePosition, aftCameraRotation, OverlayPreset.ApolloReseau);
+            }
 
             AddVesselView(
                 result, "Side View - 90 Degrees Starboard - Looking Outward", vesselAnchor,
@@ -576,6 +588,184 @@ namespace VesselPOV
             return Mathf.Abs(direction.x) * half.x +
                    Mathf.Abs(direction.y) * half.y +
                    Mathf.Abs(direction.z) * half.z;
+        }
+
+        private static void FindHullCameraMounts(
+            Vessel activeVessel,
+            Vector3 origin,
+            Vector3 forward,
+            Vector3 right,
+            Vector3 up,
+            out Part sideBoosterPart,
+            out Vector3 sideBoosterDirection,
+            out Part centralCorePart,
+            out Vector3 centralMountDirection,
+            out Vector3 cameraUp)
+        {
+            sideBoosterPart = null;
+            centralCorePart = null;
+            sideBoosterDirection = right;
+            centralMountDirection = up;
+            cameraUp = up;
+
+            if (activeVessel == null || activeVessel.parts == null || activeVessel.parts.Count == 0)
+                return;
+
+            // Sample part origins only once when building the view list. A median
+            // estimates the longitudinal core axis without being pulled toward
+            // a pair of symmetrically mounted side boosters.
+            List<Part> candidates = new List<Part>();
+            List<float> rightOffsets = new List<float>();
+            List<float> upOffsets = new List<float>();
+            List<float> forwardOffsets = new List<float>();
+
+            foreach (Part part in activeVessel.parts)
+            {
+                if (part == null || part.State == PartStates.DEAD || part.transform == null)
+                    continue;
+
+                candidates.Add(part);
+                Vector3 delta = part.transform.position - origin;
+                rightOffsets.Add(Vector3.Dot(delta, right));
+                upOffsets.Add(Vector3.Dot(delta, up));
+                forwardOffsets.Add(Vector3.Dot(delta, forward));
+            }
+
+            if (candidates.Count == 0)
+                return;
+
+            float medianRight = Median(rightOffsets);
+            float medianUp = Median(upOffsets);
+            float medianForward = Median(forwardOffsets);
+            float spreadRight = StandardDeviation(rightOffsets, medianRight);
+            float spreadUp = StandardDeviation(upOffsets, medianUp);
+
+            // Side boosters form a second cluster displaced from the main
+            // longitudinal core. Pick the more pronounced transverse axis so
+            // the layout works for either horizontal or vertical booster pairs.
+            bool boostersAlongUp = spreadUp > spreadRight * 1.20f && spreadUp > 1f;
+            Vector3 boosterAxis = boostersAlongUp ? up : right;
+            Vector3 coreAxis = boostersAlongUp ? right : up;
+            float medianBooster = boostersAlongUp ? medianUp : medianRight;
+            float maxBoosterOffset = 0f;
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Vector3 delta = candidates[i].transform.position - origin;
+                float offset = Mathf.Abs(Vector3.Dot(delta, boosterAxis) - medianBooster);
+                maxBoosterOffset = Mathf.Max(maxBoosterOffset, offset);
+            }
+
+            // Prefer a part in the outer booster cluster, but choose the segment
+            // nearest the vessel's longitudinal midpoint to avoid mounting on
+            // nose cones or engine bells at the ends of the vehicle.
+            float outerThreshold = Mathf.Max(0.6f, maxBoosterOffset * 0.55f);
+            float bestOuterScore = float.PositiveInfinity;
+            float bestOuterOffset = -1f;
+            float bestOuterSign = 1f;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Part part = candidates[i];
+                Vector3 delta = part.transform.position - origin;
+                float signedOffset = Vector3.Dot(delta, boosterAxis) - medianBooster;
+                float absOffset = Mathf.Abs(signedOffset);
+                if (absOffset < outerThreshold)
+                    continue;
+
+                float longitudinalDistance = Mathf.Abs(Vector3.Dot(delta, forward) - medianForward);
+                float score = longitudinalDistance + (maxBoosterOffset - absOffset) * 2f;
+                if (score < bestOuterScore ||
+                    (Mathf.Abs(score - bestOuterScore) < 0.001f && absOffset > bestOuterOffset))
+                {
+                    bestOuterScore = score;
+                    bestOuterOffset = absOffset;
+                    bestOuterSign = signedOffset >= 0f ? 1f : -1f;
+                    sideBoosterPart = part;
+                }
+            }
+
+            // On single-core craft (or when no clear side-booster cluster exists),
+            // keep the conventional starboard-side view and simply mount it to a
+            // mid-body part. With side boosters, the selected outer part is one of
+            // the displaced boosters.
+            if (sideBoosterPart == null)
+            {
+                float bestDistance = float.PositiveInfinity;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    Vector3 delta = candidates[i].transform.position - origin;
+                    float longitudinalDistance = Mathf.Abs(Vector3.Dot(delta, forward) - medianForward);
+                    float radialDistance = Mathf.Sqrt(
+                        Mathf.Pow(Vector3.Dot(delta, right) - medianRight, 2f) +
+                        Mathf.Pow(Vector3.Dot(delta, up) - medianUp, 2f));
+                    float score = longitudinalDistance + radialDistance;
+                    if (score < bestDistance)
+                    {
+                        bestDistance = score;
+                        sideBoosterPart = candidates[i];
+                    }
+                }
+            }
+
+            float bestCoreScore = float.PositiveInfinity;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Part part = candidates[i];
+                Vector3 delta = part.transform.position - origin;
+                float rightDistance = Vector3.Dot(delta, right) - medianRight;
+                float upDistance = Vector3.Dot(delta, up) - medianUp;
+                float radialDistance = Mathf.Sqrt(rightDistance * rightDistance + upDistance * upDistance);
+                float longitudinalDistance = Mathf.Abs(Vector3.Dot(delta, forward) - medianForward);
+                float score = radialDistance * 2f + longitudinalDistance;
+                if (score < bestCoreScore)
+                {
+                    bestCoreScore = score;
+                    centralCorePart = part;
+                }
+            }
+
+            sideBoosterDirection = boosterAxis * bestOuterSign;
+            centralMountDirection = coreAxis;
+            cameraUp = coreAxis;
+        }
+
+        private static float Median(List<float> values)
+        {
+            values.Sort();
+            int middle = values.Count / 2;
+            if ((values.Count & 1) == 1)
+                return values[middle];
+            return (values[middle - 1] + values[middle]) * 0.5f;
+        }
+
+        private static float StandardDeviation(List<float> values, float mean)
+        {
+            if (values.Count == 0)
+                return 0f;
+            float sum = 0f;
+            for (int i = 0; i < values.Count; i++)
+            {
+                float difference = values[i] - mean;
+                sum += difference * difference;
+            }
+            return Mathf.Sqrt(sum / values.Count);
+        }
+
+        private static void AddPartMountedView(
+            List<View> list,
+            string name,
+            Part part,
+            Vector3 worldPosition,
+            Quaternion worldRotation,
+            OverlayPreset overlay)
+        {
+            if (part == null || part.transform == null)
+                return;
+
+            Transform anchor = part.transform;
+            Vector3 localPosition = anchor.InverseTransformPoint(worldPosition);
+            Quaternion localRotation = Quaternion.Inverse(anchor.rotation) * worldRotation;
+            list.Add(new View(name, anchor, localPosition, localRotation, overlay));
         }
 
         private static bool TryGetPartSupportPoint(
