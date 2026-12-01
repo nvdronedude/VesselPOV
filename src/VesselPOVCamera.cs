@@ -427,9 +427,9 @@ namespace VesselPOV
             if (activeVessel == null || activeVessel.vesselTransform == null)
                 return result;
 
-            // Use KSP's maintained vessel bounds. Vessel.UpdateVesselSize() already
-            // calculates these when the part count changes; do not rescan every
-            // renderer and collider in a large station ourselves.
+            // Use KSP's maintained vessel bounds for the front/aft endpoints.
+            // Hull mounts perform one cached-renderer-bounds pass below when this
+            // view list is built, so no geometry is scanned during normal updates.
             Vector3 size = activeVessel.vesselSize;
             if (size.sqrMagnitude < 0.01f)
                 size = new Vector3(2f, 2f, 2f);
