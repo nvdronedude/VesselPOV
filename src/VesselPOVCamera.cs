@@ -474,8 +474,8 @@ namespace VesselPOV
                         Vector3.Dot(center - part.transform.position, forward) + partRadius;
                     aftExtent = Mathf.Max(aftExtent, partAftExtent);
 
-                    // Find a real part-surface point along each lateral axis. The
-                    // part dimensions are projected in that part's own orientation,
+                    // Find an estimated part-surface point along each lateral axis.
+                    // The part dimensions are projected in that part's own orientation,
                     // avoiding the vessel-wide AABB and keeping the camera on the hull.
                     float partExtent;
                     Vector3 partSurfacePoint;
@@ -532,8 +532,8 @@ namespace VesselPOV
                 Quaternion.LookRotation(-forward, up),
                 OverlayPreset.FlightHud);
 
-            // Falcon 9 booster/re-entry angle: mounted close to the starboard hull,
-            // slightly forward of mid-stage, looking aft and slightly inward/down.
+            // Falcon 9 booster/re-entry angle: mounted directly on the outer
+            // starboard face, looking aft and slightly inward/down.
             Vector3 boosterPosition = starboardHullSurfacePoint + right * HullCameraMargin;
 
             Vector3 boosterDirection = (-forward - right * 0.16f - up * 0.08f).normalized;
@@ -605,8 +605,8 @@ namespace VesselPOV
             float localUp = Vector3.Dot(direction, partTransform.up);
             float localForward = Vector3.Dot(direction, partTransform.forward);
 
-            // Move to the centre of the face facing the requested direction.
-            // Only axes with a meaningful projection contribute to the surface point.
+            // Move to the outward support face/corner for the requested direction.
+            // Axes with no meaningful projection do not move the surface point.
             if (Mathf.Abs(localRight) > 0.0001f)
                 offset += partTransform.right * (localRight > 0f ? half.x : -half.x);
             if (Mathf.Abs(localUp) > 0.0001f)
