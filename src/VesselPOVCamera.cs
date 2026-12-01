@@ -521,10 +521,17 @@ namespace VesselPOV
             Vector3 sideBoosterDirection;
             Vector3 centralMountDirection;
             Vector3 aftCameraUp;
-            FindHullCameraMounts(
+            bool hasSideBoosterLayout = FindHullCameraMounts(
                 activeVessel, center, forward, right, up,
                 out sideBoosterPart, out sideBoosterDirection,
                 out centralCorePart, out centralMountDirection, out aftCameraUp);
+
+            string outerViewName = hasSideBoosterLayout
+                ? "Booster Re-entry Camera - Outer Side Booster, Looking Aft"
+                : "Booster Re-entry Camera - Starboard Hull, Looking Aft";
+            string coreViewName = hasSideBoosterLayout
+                ? "Booster Re-entry Camera - Central Core, Looking Aft"
+                : "Booster Re-entry Camera - Dorsal Hull, Looking Aft";
 
             Vector3 sideBoosterSurface = center + sideBoosterDirection * SupportRadius(size, sideBoosterDirection);
             Vector3 centralCoreSurface = center + centralMountDirection * SupportRadius(size, centralMountDirection);
@@ -542,13 +549,13 @@ namespace VesselPOV
             if (sideBoosterPart != null)
             {
                 AddPartMountedView(
-                    result, "Booster Re-entry Camera - Outer Booster, Looking Aft",
+                    result, outerViewName,
                     sideBoosterPart, sideBoosterPosition, aftCameraRotation, OverlayPreset.ApolloReseau);
             }
             else
             {
                 AddVesselView(
-                    result, "Booster Re-entry Camera - Outer Booster, Looking Aft", vesselAnchor,
+                    result, outerViewName, vesselAnchor,
                     sideBoosterPosition, aftCameraRotation, OverlayPreset.ApolloReseau);
             }
 
@@ -556,13 +563,13 @@ namespace VesselPOV
             if (centralCorePart != null)
             {
                 AddPartMountedView(
-                    result, "Booster Re-entry Camera - Central Core, Looking Aft",
+                    result, coreViewName,
                     centralCorePart, centralCorePosition, aftCameraRotation, OverlayPreset.ApolloReseau);
             }
             else
             {
                 AddVesselView(
-                    result, "Booster Re-entry Camera - Central Core, Looking Aft", vesselAnchor,
+                    result, coreViewName, vesselAnchor,
                     centralCorePosition, aftCameraRotation, OverlayPreset.ApolloReseau);
             }
 
@@ -590,7 +597,7 @@ namespace VesselPOV
                    Mathf.Abs(direction.z) * half.z;
         }
 
-        private static void FindHullCameraMounts(
+        private static bool FindHullCameraMounts(
             Vessel activeVessel,
             Vector3 origin,
             Vector3 forward,
@@ -609,7 +616,7 @@ namespace VesselPOV
             cameraUp = up;
 
             if (activeVessel == null || activeVessel.parts == null || activeVessel.parts.Count == 0)
-                return;
+                return false;
 
             // Sample part origins only once when building the view list. A median
             // estimates the longitudinal core axis without being pulled toward
@@ -632,7 +639,7 @@ namespace VesselPOV
             }
 
             if (candidates.Count == 0)
-                return;
+                return false;
 
             float medianRight = Median(rightOffsets);
             float medianUp = Median(upOffsets);
@@ -643,7 +650,10 @@ namespace VesselPOV
             // Side boosters form a second cluster displaced from the main
             // longitudinal core. Pick the more pronounced transverse axis so
             // the layout works for either horizontal or vertical booster pairs.
-            bool boostersAlongUp = spreadUp > spreadRight * 1.20f && spreadUp > 1f;
+            bool hasSideBoosterLayout =
+                Mathf.Max(spreadRight, spreadUp) > 1f &&
+                Mathf.Abs(spreadRight - spreadUp) > Mathf.Max(0.5f, Mathf.Min(spreadRight, spreadUp) * 0.20f);
+            bool boostersAlongUp = hasSideBoosterLayout && spreadUp > spreadRight;
             Vector3 boosterAxis = boostersAlongUp ? up : right;
             Vector3 coreAxis = boostersAlongUp ? right : up;
             float medianBooster = boostersAlongUp ? medianUp : medianRight;
@@ -659,7 +669,9 @@ namespace VesselPOV
             // Prefer a part in the outer booster cluster, but choose the segment
             // nearest the vessel's longitudinal midpoint to avoid mounting on
             // nose cones or engine bells at the ends of the vehicle.
-            float outerThreshold = Mathf.Max(0.6f, maxBoosterOffset * 0.55f);
+            float outerThreshold = hasSideBoosterLayout
+                ? Mathf.Max(0.6f, maxBoosterOffset * 0.55f)
+                : float.PositiveInfinity;
             float bestOuterScore = float.PositiveInfinity;
             float bestOuterOffset = -1f;
             float bestOuterSign = 1f;
@@ -695,9 +707,10 @@ namespace VesselPOV
                 {
                     Vector3 delta = candidates[i].transform.position - origin;
                     float longitudinalDistance = Mathf.Abs(Vector3.Dot(delta, forward) - medianForward);
+                    float rightDistance = Vector3.Dot(delta, right) - medianRight;
+                    float upDistance = Vector3.Dot(delta, up) - medianUp;
                     float radialDistance = Mathf.Sqrt(
-                        Mathf.Pow(Vector3.Dot(delta, right) - medianRight, 2f) +
-                        Mathf.Pow(Vector3.Dot(delta, up) - medianUp, 2f));
+                        rightDistance * rightDistance + upDistance * upDistance);
                     float score = longitudinalDistance + radialDistance;
                     if (score < bestDistance)
                     {
@@ -727,6 +740,7 @@ namespace VesselPOV
             sideBoosterDirection = boosterAxis * bestOuterSign;
             centralMountDirection = coreAxis;
             cameraUp = coreAxis;
+            return hasSideBoosterLayout && sideBoosterPart != null;
         }
 
         private static float Median(List<float> values)
