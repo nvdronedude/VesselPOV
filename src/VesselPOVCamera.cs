@@ -443,6 +443,7 @@ namespace VesselPOV
             // distance without allocating renderer/collider arrays.
             float frontRadius = SupportRadius(size, forward);
             float aftRadius = SupportRadius(size, -forward);
+            float sideRadius = SupportRadius(size, right);
             float aftExtent = aftRadius;
 
             Transform vesselAnchor = activeVessel.ReferenceTransform != null
@@ -469,9 +470,7 @@ namespace VesselPOV
                         Vector3.Dot(center - part.transform.position, forward) + partRadius;
                     aftExtent = Mathf.Max(aftExtent, partAftExtent);
 
-                    // Hull-camera mounts are selected after collecting the part set.
-                    // Keep the aft endpoint calculation here separate from the
-                    // transverse core/booster selection.
+
                 }
 
                 if (part.Modules == null)
@@ -578,6 +577,12 @@ namespace VesselPOV
                 center + right * (sideRadius + SafetyMargin),
                 Quaternion.LookRotation(right, up),
                 OverlayPreset.ApolloReseau);
+
+            Debug.Log(
+                "[VesselPOV] Hull camera arrangement: " +
+                (hasSideBoosterLayout ? "side boosters along " + (sideBoosterDirection.y != 0f ? "vessel-up" : "vessel-right") : "single-core/default") +
+                "; outer anchor=" + (sideBoosterPart != null ? sideBoosterPart.partInfo.title : "vessel") +
+                "; core anchor=" + (centralCorePart != null ? centralCorePart.partInfo.title : "vessel") + ".");
 
             Debug.Log(
                 "[VesselPOV] Camera layout: size=" + size.ToString("F2") +
