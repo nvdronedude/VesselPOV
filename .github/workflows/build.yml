@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,13 +50,35 @@ jobs:
           test -s GameData/VesselPOV/Plugins/VesselPOV.dll
       - name: Create installable GameData ZIP
         run: |
+          set -euo pipefail
           VERSION="$(tr -d '\r\n' < VERSION)"
-          bash scripts/package-gamedata.sh "$VERSION" "$RUNNER_TEMP/VesselPOV-v${VERSION}-KSP-1.12.5-GameData.zip"
+          PACKAGE="$RUNNER_TEMP/VesselPOV-v${VERSION}-KSP-1.12.5-GameData.zip"
+          bash scripts/package-gamedata.sh "$VERSION" "$PACKAGE"
+          cp "$PACKAGE" "$RUNNER_TEMP/VesselPOV-GameData-KSP-1.12.5.zip"
       - name: Upload GameData ZIP
         uses: actions/upload-artifact@v4
         with:
           name: VesselPOV-GameData-KSP-1.12.5
-          path: ${{ runner.temp }}/VesselPOV-v*-KSP-1.12.5-GameData.zip
+          path: |
+            ${{ runner.temp }}/VesselPOV-v*-KSP-1.12.5-GameData.zip
+            ${{ runner.temp }}/VesselPOV-GameData-KSP-1.12.5.zip
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+      - name: Update permanent direct-download ZIP
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main:refs/remotes/origin/main
+          git switch --force-create main origin/main
+          mkdir -p downloads
+          cp "$RUNNER_TEMP/VesselPOV-GameData-KSP-1.12.5.zip" downloads/VesselPOV-GameData-KSP-1.12.5.zip
+          git add downloads/VesselPOV-GameData-KSP-1.12.5.zip
+          if git diff --cached --quiet; then
+            echo "Direct-download ZIP is already up to date."
+          else
+            git commit -m "Update direct GameData download for ${GITHUB_REF_NAME}"
+            git push origin HEAD:main
+          fi
