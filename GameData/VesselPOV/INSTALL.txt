@@ -1,4 +1,4 @@
-VesselPOV 0.1.15 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.16 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close KSP.
@@ -20,8 +20,8 @@ Controls:
 
 Overlay presets:
 - Docking-port cameras: black outer / white inner centre crosshair, no telemetry. If TUFX is installed, VesselPOV also applies a monochrome image treatment to docking views only; TUFX is optional. Without TUFX, the camera image remains in colour.
-- Forward/aft cameras: compact pitch ladder and roll scale, with Mach left of the centre indicator, altitude to the right, and pitch/roll stacked below altitude.
-- Side/booster cameras: faint 5x5 Apollo-style reseau fiducial crosses with a small MET timestamp.
+- Forward/aft cameras: compact fighter-style pitch ladder and bank scale, visible through the full bank range, with Mach/G-force left of the centre indicator, altitude/climb-descent rate right of it, and pitch/roll stacked below altitude.
+- Side/booster cameras: faint 5x5 Apollo-style reseau fiducial crosses. The MET clock appears at the top-right on every overlay preset. Docking cameras show pitch/roll in the right-side HUD column.
 - F7 toggles the overlay; it is enabled by default. Telemetry is refreshed five times per second, with no background textures or additional cameras.
 
 License:
@@ -30,8 +30,8 @@ License:
 Camera implementation:
 - Uses the existing KSP FlightCamera, directly parented to existing part/reference/docking-node transforms (Hullcam-style).
 - Does not create a second camera or an extra camera-parent GameObject.
-- Uses KSP's maintained Vessel.vesselSize bounds; no per-part renderer/collider scans are performed by VesselPOV.
+- Uses KSP's maintained Vessel.vesselSize bounds for the forward/aft endpoints; hull-mounted camera offsets use a lightweight per-part oriented prefab-dimension estimate. No renderer/collider scans are performed by VesselPOV.
 - Preserves FlightCamera mode, FOV, near clip and normal audio-listener hierarchy on exit.
 - No new parts, PartModules, ModuleManager patches or craft-file changes.
 
-RSS/custom planetary systems use KSP's active vessel transforms and bounds; no planet-size assumptions are hard-coded. Breaking Ground and Making History require no separate installation steps.
+RSS/custom planetary systems use KSP's active vessel transforms and bounds; no planet-size assumptions are hard-coded. Hull-mounted views retain approximately 0.10 m clearance from the estimated local part envelope. Breaking Ground and Making History require no separate installation steps.
