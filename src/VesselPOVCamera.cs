@@ -40,6 +40,8 @@ namespace VesselPOV
         private float overlayPitch, overlayRoll;
         private string overlayMachText = "MACH --";
         private string overlayAltitudeText = "ALT --";
+        private string overlayGForceText = "G 0.00";
+        private string overlayVerticalSpeedText = "V/S --";
         private string overlayPitchText = "PITCH --";
         private string overlayRollText = "ROLL --";
         private string overlayMissionTimeText = "MET 00:00:00";
@@ -522,6 +524,20 @@ namespace VesselPOV
                 Quaternion.LookRotation(boosterDirection, up),
                 OverlayPreset.ApolloReseau);
 
+            // Second aft-looking hull camera, rotated 90 degrees around the
+            // vessel's longitudinal axis from the starboard-mounted view.
+            // This dorsal position frames a different section of the vehicle.
+            Vector3 dorsalPosition =
+                center +
+                up * (SupportRadius(size, up) + HullCameraMargin) +
+                forward * (frontRadius * 0.20f);
+            Vector3 dorsalDirection = (-forward - up * 0.16f - right * 0.08f).normalized;
+            AddVesselView(
+                result, "Booster Re-entry Camera - Dorsal, Looking Aft", vesselAnchor,
+                dorsalPosition,
+                Quaternion.LookRotation(dorsalDirection, -right),
+                OverlayPreset.ApolloReseau);
+
             AddVesselView(
                 result, "Side View - 90 Degrees Starboard - Looking Outward", vesselAnchor,
                 center + right * (sideRadius + SafetyMargin),
@@ -964,6 +980,17 @@ namespace VesselPOV
 
             overlayMissionTimeText = "MET " + FormatMissionTime(dataVessel.missionTime);
 
+            double geeForce = dataVessel.geeForce;
+            overlayGForceText = !Double.IsNaN(geeForce) && !Double.IsInfinity(geeForce)
+                ? "G " + geeForce.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                : "G --";
+
+            double verticalSpeed = dataVessel.verticalSpeed;
+            overlayVerticalSpeedText = !Double.IsNaN(verticalSpeed) && !Double.IsInfinity(verticalSpeed)
+                ? (verticalSpeed >= 0.0 ? "CLB " : "DES ") +
+                  Math.Abs(verticalSpeed).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m/s"
+                : "V/S --";
+
             float pitch;
             float roll;
             if (TryGetSurfaceAttitude(dataVessel, out pitch, out roll))
@@ -1071,8 +1098,14 @@ namespace VesselPOV
                         break;
                     default:
                         DrawCenterCrosshair(scale);
+                        if (views[index].Name.StartsWith("Docking Port - ", StringComparison.Ordinal))
+                            DrawDockingAttitude(scale);
                         break;
                 }
+
+                // Keep the mission clock in the same lower-right corner on
+                // every overlay preset, including the docking reticle.
+                DrawMissionClock(scale);
             }
             finally
             {
@@ -1166,27 +1199,41 @@ namespace VesselPOV
             // Mach and altitude flank the centre attitude indicator. Pitch and
             // roll are stacked just below altitude on the right, like compact
             // fighter-aircraft repeater data rather than screen-corner captions.
+            // Move telemetry farther from the ladder. When the vehicle is
+            // steeply banked, hide the ladder rather than letting its rotated
+            // marks and labels collide with the fixed telemetry blocks.
+            float leftX = centerX - 292f * scale;
+            float rightX = centerX + 150f * scale;
             GUI.Label(
-                new Rect(centerX - 228f * scale, dataY, labelWidth, labelHeight),
+                new Rect(leftX, dataY, labelWidth, labelHeight),
                 overlayMachText,
+                overlayRightTextStyle);
+            GUI.Label(
+                new Rect(leftX, dataY + 23f * scale, labelWidth, labelHeight),
+                overlayGForceText,
                 overlayRightTextStyle);
 
             GUI.Label(
-                new Rect(centerX + 104f * scale, dataY, labelWidth, labelHeight),
+                new Rect(rightX, dataY, labelWidth, labelHeight),
                 overlayAltitudeText,
+                overlayTextStyle);
+            GUI.Label(
+                new Rect(rightX, dataY + 23f * scale, labelWidth, labelHeight),
+                overlayVerticalSpeedText,
                 overlayTextStyle);
 
             GUI.color = new Color(1f, 1f, 1f, 0.74f);
             GUI.Label(
-                new Rect(centerX + 104f * scale, dataY + 22f * scale, labelWidth, labelHeight),
+                new Rect(rightX, dataY + 46f * scale, labelWidth, labelHeight),
                 overlayPitchText,
                 overlayTextStyle);
             GUI.Label(
-                new Rect(centerX + 104f * scale, dataY + 43f * scale, labelWidth, labelHeight),
+                new Rect(rightX, dataY + 69f * scale, labelWidth, labelHeight),
                 overlayRollText,
                 overlayTextStyle);
 
-            DrawPitchLadder(scale);
+            if (Mathf.Abs(overlayRoll) <= 50f)
+                DrawPitchLadder(scale);
         }
 
         private void DrawPitchLadder(float scale)
@@ -1285,10 +1332,23 @@ namespace VesselPOV
                 }
             }
 
+        }
+
+        private void DrawDockingAttitude(float scale)
+        {
+            GUI.color = new Color(1f, 1f, 1f, 0.78f);
+            float x = 18f * scale;
+            float y = Screen.height - 56f * scale;
+            GUI.Label(new Rect(x, y, 120f * scale, 18f * scale), overlayPitchText, overlayTextStyle);
+            GUI.Label(new Rect(x, y + 20f * scale, 120f * scale, 18f * scale), overlayRollText, overlayTextStyle);
+        }
+
+        private void DrawMissionClock(float scale)
+        {
             GUI.color = new Color(1f, 1f, 1f, 0.72f);
             GUI.Label(
                 new Rect(Screen.width - 150f * scale, Screen.height - 32f * scale,
-                         122f * scale, 18f * scale),
+                         132f * scale, 18f * scale),
                 overlayMissionTimeText,
                 overlaySmallTextStyle);
         }
