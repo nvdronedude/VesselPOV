@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.19
+- Reverted hull-camera surface placement to the previous part-prefab support-point calculation after live renderer bounds produced invalid camera positions on some vessels.
+- Increased the hull-camera clearance margin from 0.10 m to 0.20 m.
+- Retained the 0.1.18 forward-HUD default ordering and 0.75 m aft-HUD vertical offset.
+
 ## 0.1.18
 - Hull-mounted aft camera offsets are now calculated from the live cached renderer bounds of the current vessel, including procedural fairing geometry. The widest visible cross-section is resolved when the custom views are built, so a small satellite root no longer leaves the camera inside its enclosing fairing.
 - The geometry pass runs once when entering VesselPOV, not per frame; the existing part-size/vessel-bounds calculation remains as a fallback when no usable renderer bounds are found.
