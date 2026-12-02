@@ -1,4 +1,4 @@
-VesselPOV 0.1.18 for Kerbal Space Program 1.12.5
+VesselPOV 0.1.19 for Kerbal Space Program 1.12.5
 
 Installation:
 1. Close KSP.
@@ -21,7 +21,7 @@ Controls:
 Overlay presets:
 - Docking-port cameras: black outer / white inner centre crosshair, no telemetry. If TUFX is installed, VesselPOV also applies a monochrome image treatment to docking views only; TUFX is optional. Without TUFX, the camera image remains in colour.
 - Forward/aft cameras: compact fighter-style pitch ladder and bank scale, visible through the full bank range, with Mach/G-force left of the centre indicator, altitude/climb-descent rate right of it, and pitch/roll stacked below altitude. The forward HUD is the default first view; the aft HUD camera sits 0.75 m toward vessel-up to stay clear of the main engine plume.
-- Aft hull cameras: faint 5x5 Apollo-style reseau fiducial crosses, aimed exactly aft along the vessel centreline. Their offsets use the widest current visible mesh bounds, including procedural fairings, calculated once when entering VesselPOV. On side-booster craft, one camera mounts to an outer booster and the other to the central core; placement automatically adapts to horizontal or vertical booster layouts so the side boosters appear on either side. Single-core craft retain starboard and dorsal views. The MET clock appears top-right on every overlay preset. Docking cameras show pitch/roll in the right-side HUD column.
+- Aft hull cameras: faint 5x5 Apollo-style reseau fiducial crosses, aimed exactly aft along the vessel centreline. Their offsets use the established part-prefab support-point calculation with a 0.20 m hull clearance margin. On side-booster craft, one camera mounts to an outer booster and the other to the central core; placement automatically adapts to horizontal or vertical booster layouts so the side boosters appear on either side. Single-core craft retain starboard and dorsal views. The MET clock appears top-right on every overlay preset. Docking cameras show pitch/roll in the right-side HUD column.
 - F7 toggles the overlay; it is enabled by default. Telemetry is refreshed five times per second, with no background textures or additional cameras.
 
 License:
