@@ -13,6 +13,10 @@
 - [ ] V cycles VesselPOV views in POV.
 - [ ] Remap Camera Mode and Camera Next; confirm the mod follows the remapped keys.
 
+## Crash recovery
+- [ ] While VesselPOV is active, destroy the part hosting the current camera anchor; confirm the camera returns to stock exterior before the part is destroyed and the stock crash/recovery interface remains usable.
+- [ ] Destroy a different, non-anchor part while VesselPOV is active; confirm the selected camera view remains active.
+
 ## Direct-parent camera rendering
 - [ ] Verify the vessel and planets are visible in every camera view (not only the skybox).
 - [ ] Check for black/flickering frames during launch, rotation, high orbit and re-entry.
