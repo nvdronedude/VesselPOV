@@ -95,7 +95,7 @@ namespace VesselPOV
         {
             IsolateCameraModeBinding();
             GameEvents.OnCameraChange.Add(OnCameraModeChanged);
-            GameEvents.onPartDie.Add(OnPartDie);
+            GameEvents.onPartWillDie.Add(OnPartWillDie);
             UpdateLock();
 
             Debug.Log("[VesselPOV] Loaded. C cycles stock exterior -> VesselPOV -> IVA (when a usable crewed IVA exists) -> stock exterior. F8 remains a direct POV toggle. FlightCamera is attached directly to existing vessel/part transforms; no extra camera is created.");
@@ -104,7 +104,7 @@ namespace VesselPOV
         private void OnDestroy()
         {
             GameEvents.OnCameraChange.Remove(OnCameraModeChanged);
-            GameEvents.onPartDie.Remove(OnPartDie);
+            GameEvents.onPartWillDie.Remove(OnPartWillDie);
             StopPov();
 
             if (locked)
@@ -139,7 +139,7 @@ namespace VesselPOV
             UpdateLock();
         }
 
-        private void OnPartDie(Part part)
+        private void OnPartWillDie(Part part)
         {
             if (!active || part == null)
                 return;
@@ -150,8 +150,8 @@ namespace VesselPOV
                 return;
 
             // The FlightCamera is deliberately parented directly to the selected
-            // part/node/reference transform. If that part dies, detach and restore
-            // the stock camera before Unity destroys the part's GameObject.
+            // part/node/reference transform. If that part is about to die, detach and
+            // restore the stock camera before its hierarchy is disconnected.
             if (cameraTransform != dyingTransform && !cameraTransform.IsChildOf(dyingTransform))
                 return;
 
