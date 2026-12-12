@@ -34,12 +34,14 @@
 - [ ] Docking-port views show a black outer crosshair stroke and white centre stroke.
 - [ ] With TUFX installed, docking-port camera imagery is fully desaturated; without TUFX, the crosshair remains black and white over the normal colour image.
 - [ ] Front and rear flight HUDs show surface-relative speed in m/s above Mach; speed and altitude use bold text.
+- [ ] Front and rear HUD speed and altitude values are horizontally aligned; REVERSE remains directly above the rear altitude value.
 - [ ] Rear flight HUD displays the REVERSE label above altitude.
 - [ ] With the vessel pitched +30° and banked left, the rear ladder shows -30° and the opposite bank direction; reverse inversion affects the ladder only, not numeric pitch/roll, altitude or vertical-speed readouts.
 - [ ] The moving bank pointer above the ladder is visibly bolder than the fixed bank-scale ticks.
 - [ ] Side/booster views show a subtle 5x5 reseau cross grid and MET timestamp.
 - [ ] Overlay remains visible at different resolutions and does not intercept flight controls.
 - [ ] Docking cameras look outward along blue/+Z, with 0.50 m offset.
+- [ ] Starboard and port 90-degree outward cameras are placed symmetrically and look directly out from their respective sides.
 - [ ] Front, aft and side camera positions clear the KSP vessel bounds.
 - [ ] Aft camera clears a tall rocket whose root part is at the nose.
 - [ ] Booster re-entry camera maintains a small visible gap from the hull.

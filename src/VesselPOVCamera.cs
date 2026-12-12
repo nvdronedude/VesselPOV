@@ -621,6 +621,12 @@ namespace VesselPOV
                 Quaternion.LookRotation(right, up),
                 OverlayPreset.ApolloReseau);
 
+            AddVesselView(
+                result, "Side View - 90 Degrees Port - Looking Outward", vesselAnchor,
+                center - right * (sideRadius + SafetyMargin),
+                Quaternion.LookRotation(-right, up),
+                OverlayPreset.ApolloReseau);
+
             Debug.Log(
                 "[VesselPOV] Hull camera arrangement: " +
                 (hasSideBoosterLayout ? "side boosters along " + (Mathf.Abs(Vector3.Dot(sideBoosterDirection, up)) > 0.5f ? "vessel-up" : "vessel-right") : "single-core/default") +
@@ -1525,16 +1531,18 @@ namespace VesselPOV
             // as on a fighter HUD, around a fixed boresight reference.
             float leftX = centerX - 292f * scale;
             float rightX = centerX + 150f * scale;
+            // Align speed and altitude on the same row. The REVERSE label
+            // remains one row above altitude on the right, independently of speed.
             GUI.Label(
-                new Rect(leftX, dataY - 23f * scale, labelWidth, labelHeight),
+                new Rect(leftX, dataY, labelWidth, labelHeight),
                 overlaySpeedText,
                 overlayBoldRightTextStyle);
             GUI.Label(
-                new Rect(leftX, dataY, labelWidth, labelHeight),
+                new Rect(leftX, dataY + 23f * scale, labelWidth, labelHeight),
                 overlayMachText,
                 overlayRightTextStyle);
             GUI.Label(
-                new Rect(leftX, dataY + 23f * scale, labelWidth, labelHeight),
+                new Rect(leftX, dataY + 46f * scale, labelWidth, labelHeight),
                 overlayGForceText,
                 overlayRightTextStyle);
 
