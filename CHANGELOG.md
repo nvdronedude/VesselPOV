@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.21
+- Added a port-side 90-degree outward camera view matching the existing starboard-side camera placement, orientation and Apollo reseau overlay.
+- Aligned the front and rear HUD surface-speed readout with the altitude readout; the REVERSE label remains above altitude, on its own row.
+
 ## 0.1.20
 - Restore the stock FlightCamera on KSP's part-will-die event when the part contains the active VesselPOV camera, preserving normal crash recovery without polling.
 - Give the rear flight HUD a reverse attitude ladder: pitch and bank cues are sign-inverted for aft-facing orientation, while all numeric telemetry remains vessel-relative.
