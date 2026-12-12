@@ -5,7 +5,7 @@ Part-free camera plugin for Kerbal Space Program 1.12.5.
 **[⬇ Download the latest installable ZIP](https://github.com/nvdronedude/VesselPOV/raw/refs/heads/main/downloads/VesselPOV-GameData-KSP-1.12.5.zip)**  
 <sub>Current version: 0.1.20 · KSP 1.12.5</sub>
 
-Version 0.1.20 retains the proven part-prefab hull-camera placement with a 0.20 m clearance margin and adds event-driven camera recovery when the active camera anchor is destroyed. The direct-download file is refreshed automatically by a successful version-tag build (`vX.Y.Z`) or the explicit release-download build. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
+Version 0.1.20 retains the proven part-prefab hull-camera placement with a 0.20 m clearance margin and adds event-driven camera recovery when the active camera anchor is destroyed. The direct-download file is refreshed automatically by a successful version-tag build (`vX.Y.Z`) or the explicit release-download build; it contains the same installable ZIP as the versioned GameData artifact. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
 
 ## Controls
 - **C** cycles the camera modes: stock exterior → VesselPOV → stock IVA (when the vessel has crew and a usable IVA) → stock exterior.
