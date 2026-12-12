@@ -13,6 +13,10 @@
 - [ ] V cycles VesselPOV views in POV.
 - [ ] Remap Camera Mode and Camera Next; confirm the mod follows the remapped keys.
 
+## Crash recovery
+- [ ] While VesselPOV is active, destroy the part hosting the current camera anchor; confirm the camera returns to stock exterior before the part is destroyed and the stock crash/recovery interface remains usable.
+- [ ] Destroy a different, non-anchor part while VesselPOV is active; confirm the selected camera view remains active.
+
 ## Direct-parent camera rendering
 - [ ] Verify the vessel and planets are visible in every camera view (not only the skybox).
 - [ ] Check for black/flickering frames during launch, rotation, high orbit and re-entry.
@@ -29,7 +33,10 @@
 - [ ] F7 toggles overlays on/off and the chosen state persists while cycling views.
 - [ ] Docking-port views show a black outer crosshair stroke and white centre stroke.
 - [ ] With TUFX installed, docking-port camera imagery is fully desaturated; without TUFX, the crosshair remains black and white over the normal colour image.
-- [ ] Front/aft views show a pitch ladder and roll scale, with Mach left of the centre indicator, altitude to the right, and pitch/roll stacked below altitude.
+- [ ] Front and rear flight HUDs show surface-relative speed in m/s above Mach; speed and altitude use bold text.
+- [ ] Rear flight HUD displays the REVERSE label above altitude.
+- [ ] With the vessel pitched +30° and banked left, the rear ladder shows -30° and the opposite bank direction; reverse inversion affects the ladder only, not numeric pitch/roll, altitude or vertical-speed readouts.
+- [ ] The moving bank pointer above the ladder is visibly bolder than the fixed bank-scale ticks.
 - [ ] Side/booster views show a subtle 5x5 reseau cross grid and MET timestamp.
 - [ ] Overlay remains visible at different resolutions and does not intercept flight controls.
 - [ ] Docking cameras look outward along blue/+Z, with 0.50 m offset.

@@ -3,9 +3,9 @@
 Part-free camera plugin for Kerbal Space Program 1.12.5.
 
 **[⬇ Download the latest installable ZIP](https://github.com/nvdronedude/VesselPOV/raw/refs/heads/main/downloads/VesselPOV-GameData-KSP-1.12.5.zip)**  
-<sub>Current version: 0.1.19 · KSP 1.12.5</sub>
+<sub>Current version: 0.1.20 · KSP 1.12.5</sub>
 
-Version 0.1.19 restores the proven part-prefab hull-camera placement with a 0.20 m clearance margin. The direct-download file is refreshed automatically from the successful GameData build whenever a version tag (`vX.Y.Z`) is published. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
+Version 0.1.20 retains the proven part-prefab hull-camera placement with a 0.20 m clearance margin and adds event-driven camera recovery when the active camera anchor is destroyed. The direct-download file is refreshed automatically from the successful GameData build whenever a version tag (`vX.Y.Z`) is published. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
 
 ## Controls
 - **C** cycles the camera modes: stock exterior → VesselPOV → stock IVA (when the vessel has crew and a usable IVA) → stock exterior.
@@ -21,7 +21,7 @@ Version 0.1.19 restores the proven part-prefab hull-camera placement with a 0.20
 
 ## Views and overlay presets
 - Each detected `ModuleDockingNode` has a black-and-white centre crosshair. When TUFX is installed and its post-processing layer is active on the flight camera, the docking-port image itself is desaturated using an optional ColorGrading volume. Without TUFX, the camera image remains in its normal colour but the reticle stays black-and-white.
-- Front and aft views use a compact fighter-style HUD: Mach with G-force beneath it on the left; altitude with climb/descent rate beneath it on the right; pitch/roll below. The pitch ladder remains visible and rotates through the full bank range around a fixed boresight, with a bank scale/pointer covering up to 90 degrees.
+- Front and aft views use a compact fighter-style HUD: surface-relative speed (m/s) above Mach and G-force on the left; altitude with climb/descent rate beneath it on the right; pitch/roll below. Speed and altitude are emphasized in bold. The rear flight HUD is labelled REVERSE and inverts only the pitch ladder and bank direction for the aft-facing reference frame; numeric telemetry remains unchanged. The ladder remains visible through the full bank range around a fixed boresight, with a bold moving bank pointer on a scale covering up to 90 degrees.
 - The two aft hull views use a 5x5 Apollo-style reseau grid and look exactly aft along the vessel centreline. Their mounting offsets are calculated from the current vessel's widest visible mesh bounds, including procedural fairings, when entering VesselPOV; the one-time scan avoids per-frame geometry work. On side-booster craft, one view mounts to an outer booster while the other mounts to the central core, with the layout adapting to horizontal or vertical booster placement so the side boosters appear to either side. Single-core craft retain starboard and dorsal mounting positions. A small mission-time clock appears at the top-right of every overlay preset; docking views also show pitch/roll values in the right-side HUD column without an attitude ladder.
 - The overlay is monochrome white, transparent and optional. Press **F7** while in VesselPOV to toggle it. It draws only during the GUI repaint event and refreshes text/attitude data five times per second.
 - The two aft hull cameras are positioned approximately 0.10 m outside the selected part surface and are parented directly to those part transforms. Their aft-facing optical axes are parallel to the vessel's longitudinal centerline. Side-booster layouts are inferred from the transverse spread of part origins; the dominant axis determines which view sits on the outer booster and which sits on the central core.

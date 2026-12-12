@@ -39,6 +39,7 @@ namespace VesselPOV
         private bool overlayEnabled = true;
         private float nextOverlayRefresh;
         private float overlayPitch, overlayRoll;
+        private string overlaySpeedText = "SPD -- m/s";
         private string overlayMachText = "MACH --";
         private string overlayAltitudeText = "ALT --";
         private string overlayGForceText = "G 0.00";
@@ -48,6 +49,8 @@ namespace VesselPOV
         private string overlayMissionTimeText = "MET 00:00:00";
         private GUIStyle overlayTextStyle;
         private GUIStyle overlayRightTextStyle;
+        private GUIStyle overlayBoldTextStyle;
+        private GUIStyle overlayBoldRightTextStyle;
         private GUIStyle overlaySmallTextStyle;
 
         // Optional TUFX post-processing volume for monochrome docking-port views.
@@ -73,6 +76,7 @@ namespace VesselPOV
             public float FieldOfView = 60f;
             public OverlayPreset Overlay;
             public bool Monochrome;
+            public bool ReverseHud;
 
             public View(
                 string name,
@@ -80,7 +84,8 @@ namespace VesselPOV
                 Vector3 localPosition,
                 Quaternion localRotation,
                 OverlayPreset overlay = OverlayPreset.CenterCrosshair,
-                bool monochrome = false)
+                bool monochrome = false,
+                bool reverseHud = false)
             {
                 Name = name;
                 Anchor = anchor;
@@ -88,6 +93,7 @@ namespace VesselPOV
                 LocalRotation = localRotation;
                 Overlay = overlay;
                 Monochrome = monochrome;
+                ReverseHud = reverseHud;
             }
         }
 
@@ -95,6 +101,7 @@ namespace VesselPOV
         {
             IsolateCameraModeBinding();
             GameEvents.OnCameraChange.Add(OnCameraModeChanged);
+            GameEvents.onPartWillDie.Add(OnPartWillDie);
             UpdateLock();
 
             Debug.Log("[VesselPOV] Loaded. C cycles stock exterior -> VesselPOV -> IVA (when a usable crewed IVA exists) -> stock exterior. F8 remains a direct POV toggle. FlightCamera is attached directly to existing vessel/part transforms; no extra camera is created.");
@@ -103,6 +110,7 @@ namespace VesselPOV
         private void OnDestroy()
         {
             GameEvents.OnCameraChange.Remove(OnCameraModeChanged);
+            GameEvents.onPartWillDie.Remove(OnPartWillDie);
             StopPov();
 
             if (locked)
@@ -135,6 +143,26 @@ namespace VesselPOV
             // The Camera Mode binding remains owned by VesselPOV in every flight
             // camera state, including IVA. C is routed explicitly in Update().
             UpdateLock();
+        }
+
+        private void OnPartWillDie(Part part)
+        {
+            if (!active || part == null)
+                return;
+
+            Transform dyingTransform = part.transform;
+            Transform cameraTransform = camera != null ? camera.transform : null;
+            if (dyingTransform == null || cameraTransform == null)
+                return;
+
+            // The FlightCamera is deliberately parented directly to the selected
+            // part/node/reference transform. If that part is about to die, detach and
+            // restore the stock camera before its hierarchy is disconnected.
+            if (cameraTransform != dyingTransform && !cameraTransform.IsChildOf(dyingTransform))
+                return;
+
+            Debug.LogWarning("[VesselPOV] Active camera anchor is being destroyed; restoring the stock FlightCamera.");
+            StopPov();
         }
 
         private void Update()
@@ -514,7 +542,8 @@ namespace VesselPOV
                 result, "Aft of Craft - Looking Aft", vesselAnchor,
                 center - forward * aftClearance + up * AftHudVerticalOffset,
                 Quaternion.LookRotation(-forward, up),
-                OverlayPreset.FlightHud);
+                OverlayPreset.FlightHud,
+                true);
 
             // Docking views follow the two primary flight HUD views; they must
             // never displace the forward HUD as the default POV on entry.
@@ -862,14 +891,15 @@ namespace VesselPOV
             Transform anchor,
             Vector3 worldPosition,
             Quaternion worldRotation,
-            OverlayPreset overlay = OverlayPreset.CenterCrosshair)
+            OverlayPreset overlay = OverlayPreset.CenterCrosshair,
+            bool reverseHud = false)
         {
             if (anchor == null)
                 return;
 
             Vector3 localPosition = anchor.InverseTransformPoint(worldPosition);
             Quaternion localRotation = Quaternion.Inverse(anchor.rotation) * worldRotation;
-            list.Add(new View(name, anchor, localPosition, localRotation, overlay));
+            list.Add(new View(name, anchor, localPosition, localRotation, overlay, false, reverseHud));
         }
 
         private void HandleFovInput()
@@ -1243,6 +1273,11 @@ namespace VesselPOV
             if (dataVessel == null)
                 return;
 
+            double surfaceSpeed = dataVessel.GetSrfVelocity().magnitude;
+            overlaySpeedText = !Double.IsNaN(surfaceSpeed) && !Double.IsInfinity(surfaceSpeed)
+                ? "SPD " + surfaceSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m/s"
+                : "SPD -- m/s";
+
             double mach = dataVessel.mach;
             overlayMachText = !Double.IsNaN(mach) && !Double.IsInfinity(mach) && mach > 0.0
                 ? "MACH " + mach.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
@@ -1410,6 +1445,12 @@ namespace VesselPOV
             overlayRightTextStyle = new GUIStyle(overlayTextStyle);
             overlayRightTextStyle.alignment = TextAnchor.MiddleRight;
 
+            overlayBoldTextStyle = new GUIStyle(overlayTextStyle);
+            overlayBoldTextStyle.fontStyle = FontStyle.Bold;
+
+            overlayBoldRightTextStyle = new GUIStyle(overlayRightTextStyle);
+            overlayBoldRightTextStyle.fontStyle = FontStyle.Bold;
+
             overlaySmallTextStyle = new GUIStyle(overlayTextStyle);
             overlaySmallTextStyle.fontSize = 10;
             overlaySmallTextStyle.alignment = TextAnchor.MiddleRight;
@@ -1485,6 +1526,10 @@ namespace VesselPOV
             float leftX = centerX - 292f * scale;
             float rightX = centerX + 150f * scale;
             GUI.Label(
+                new Rect(leftX, dataY - 23f * scale, labelWidth, labelHeight),
+                overlaySpeedText,
+                overlayBoldRightTextStyle);
+            GUI.Label(
                 new Rect(leftX, dataY, labelWidth, labelHeight),
                 overlayMachText,
                 overlayRightTextStyle);
@@ -1493,10 +1538,17 @@ namespace VesselPOV
                 overlayGForceText,
                 overlayRightTextStyle);
 
+            if (views[index].ReverseHud)
+            {
+                GUI.Label(
+                    new Rect(rightX, dataY - 23f * scale, labelWidth, labelHeight),
+                    "REVERSE",
+                    overlayTextStyle);
+            }
             GUI.Label(
                 new Rect(rightX, dataY, labelWidth, labelHeight),
                 overlayAltitudeText,
-                overlayTextStyle);
+                overlayBoldTextStyle);
             GUI.Label(
                 new Rect(rightX, dataY + 23f * scale, labelWidth, labelHeight),
                 overlayVerticalSpeedText,
@@ -1512,11 +1564,16 @@ namespace VesselPOV
                 overlayRollText,
                 overlayTextStyle);
 
-            DrawPitchLadder(scale);
+            DrawPitchLadder(scale, views[index].ReverseHud);
         }
 
-        private void DrawPitchLadder(float scale)
+        private void DrawPitchLadder(float scale, bool reverse)
         {
+            // Looking aft reverses the attitude reference frame. Invert only the
+            // ladder's pitch/roll cues; numeric telemetry remains vessel-relative.
+            float ladderPitch = reverse ? -overlayPitch : overlayPitch;
+            float ladderRoll = reverse ? -overlayRoll : overlayRoll;
+
             float centerX = Screen.width * 0.5f;
             float centerY = Screen.height * 0.53f;
             float pixelsPerDegree = Screen.height * 0.0042f;
@@ -1525,12 +1582,12 @@ namespace VesselPOV
             float centerGap = 9f * scale;
 
             Matrix4x4 previousMatrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(-overlayRoll, new Vector2(centerX, centerY));
+            GUIUtility.RotateAroundPivot(-ladderRoll, new Vector2(centerX, centerY));
 
             GUI.color = new Color(1f, 1f, 1f, 0.78f);
             for (int mark = -40; mark <= 40; mark += 10)
             {
-                float y = centerY + (overlayPitch - mark) * pixelsPerDegree;
+                float y = centerY + (ladderPitch - mark) * pixelsPerDegree;
                 if (y < 42f * scale || y > Screen.height - 42f * scale)
                     continue;
 
@@ -1586,9 +1643,10 @@ namespace VesselPOV
                     (magnitude == 30 || magnitude == 45 || magnitude == 60 || magnitude == 90 ? 7f : 4f);
                 DrawOverlayLine(x, bankY, x, bankY + tickHeight * scale, thickness);
             }
-            float pointerX = centerX + Mathf.Clamp(overlayRoll, -90f, 90f) * (bankHalfWidth / 90f);
-            DrawOverlayLine(pointerX - 4f * scale, bankY - 6f * scale, pointerX, bankY - 1f * scale, thickness);
-            DrawOverlayLine(pointerX, bankY - 1f * scale, pointerX + 4f * scale, bankY - 6f * scale, thickness);
+            float pointerX = centerX + Mathf.Clamp(ladderRoll, -90f, 90f) * (bankHalfWidth / 90f);
+            float pointerThickness = thickness * 2.5f;
+            DrawOverlayLine(pointerX - 4f * scale, bankY - 6f * scale, pointerX, bankY - 1f * scale, pointerThickness);
+            DrawOverlayLine(pointerX, bankY - 1f * scale, pointerX + 4f * scale, bankY - 6f * scale, pointerThickness);
         }
 
         private void DrawApolloReseau(float scale)
