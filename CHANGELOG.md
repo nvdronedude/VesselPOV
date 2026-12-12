@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.20
+- Restore the stock FlightCamera on KSP's part-will-die event when the part contains the active VesselPOV camera, preserving normal crash recovery without polling.
+- Give the rear flight HUD a reverse attitude ladder: pitch and bank cues are sign-inverted for aft-facing orientation, while all numeric telemetry remains vessel-relative.
+- Add surface-relative speed in m/s above Mach on the front and rear HUDs; emphasize speed and altitude readouts and the moving bank pointer.
+- Label the rear flight HUD "REVERSE".
+
 ## 0.1.19
 - Reverted hull-camera surface placement to the previous part-prefab support-point calculation after live renderer bounds produced invalid camera positions on some vessels.
 - Increased the hull-camera clearance margin from 0.10 m to 0.20 m.
