@@ -5,7 +5,7 @@ Part-free camera plugin for Kerbal Space Program 1.12.5.
 **[⬇ Download the latest installable ZIP](https://github.com/nvdronedude/VesselPOV/raw/refs/heads/main/downloads/VesselPOV-GameData-KSP-1.12.5.zip)**  
 <sub>Current version: 0.1.21 · KSP 1.12.5</sub>
 
-Version 0.1.21 retains the proven part-prefab hull-camera placement and adds a matching port-side outward camera view alongside the starboard view. It also aligns the HUD speed readout with altitude while keeping the REVERSE label above altitude. The direct-download file is refreshed automatically by a successful version-tag build (`vX.Y.Z`) or a `Publish download vX.Y.Z` commit on `main`. Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
+Extract the ZIP into your KSP installation directory and replace the existing `GameData/VesselPOV` folder. See [all releases](https://github.com/nvdronedude/VesselPOV/releases).
 
 ## Controls
 - **C** cycles the camera modes: stock exterior → VesselPOV → stock IVA (when the vessel has crew and a usable IVA) → stock exterior.
