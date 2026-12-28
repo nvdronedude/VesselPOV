@@ -12,12 +12,26 @@ Extract the ZIP into your KSP installation directory and replace the existing `G
 - On an **uncrewed craft**, C cycles stock exterior → VesselPOV → stock exterior; it never tries to open an unavailable IVA.
 - In stock IVA, VesselPOV handles C and requests the stock exterior camera directly. The next C press from exterior enters VesselPOV, so the IVA-exit press cannot immediately re-enter POV.
 - **F8** directly toggles VesselPOV from either stock exterior or IVA, and exits to the stock exterior when VesselPOV is active.
-- **F7** toggles the optional monochrome camera overlay while VesselPOV is active. The overlay is enabled by default and the setting is remembered when cycling POVs.
+- **F7** toggles the optional camera overlay while VesselPOV is active. The overlay is enabled by default and the setting is remembered when cycling POVs.
 - The configured **Camera Next** key (default V) cycles POVs only while VesselPOV is active. In stock exterior, KSP handles its native perspective cycle; in stock IVA, V retains native crew switching.
 - **Alt + mouse wheel** changes the current POV's FOV only (20°–120°, default 60°).
 - **Middle mouse button + mouse movement** rotates the current view in place without translating the camera.
 - Configured KSP **Camera Orbit Up/Down/Left/Right** bindings and **Camera Heading/Pitch** axes also rotate the view. Custom keyboard/controller bindings are read from KSP settings.
 - Look rotation resets whenever the POV changes, when leaving POV, and when entering POV again.
+
+## Example Images
+Some example images made from different camera's on rockets, spacestations, sattelites and aircraft.
+<img width="3440" height="1440" alt="screenshot606" src="https://github.com/user-attachments/assets/6d4e9c57-ad8b-42d4-aa8a-7da3f6a1358b" />
+<img width="3440" height="1440" alt="screenshot517" src="https://github.com/user-attachments/assets/b102dfe6-b4de-4d02-a07b-5e75bcf6129b" />
+<img width="3440" height="1440" alt="screenshot507" src="https://github.com/user-attachments/assets/d65286da-b49e-434e-8274-d6ec5f9ea7ad" />
+<img width="3440" height="1440" alt="screenshot494" src="https://github.com/user-attachments/assets/2c4a118f-6f6a-4950-b8f9-421900e3faac" />
+<img width="3440" height="1440" alt="screenshot468" src="https://github.com/user-attachments/assets/d6878a24-5d11-4692-9d44-5fa5e3566ce0" />
+<img width="3440" height="1440" alt="screenshot465" src="https://github.com/user-attachments/assets/a5a3cbb0-0915-4419-9d5b-3c5119915bd2" />
+<img width="3440" height="1440" alt="screenshot647" src="https://github.com/user-attachments/assets/17156a47-5837-4a8b-976e-2e19fc24cc54" />
+<img width="3440" height="1440" alt="screenshot643" src="https://github.com/user-attachments/assets/0e600df2-f511-4b4d-aa3c-b15b60c7a81d" />
+<img width="3440" height="1440" alt="screenshot640" src="https://github.com/user-attachments/assets/c6d5df5f-7742-449f-baac-7490adec2b7a" />
+<img width="3440" height="1440" alt="screenshot628" src="https://github.com/user-attachments/assets/06754b29-34d8-4009-a190-b92bf4389de4" />
+<img width="3440" height="1440" alt="screenshot609" src="https://github.com/user-attachments/assets/e83c96b3-e243-45ca-bdc9-f7baa151e4ac" />
 
 ## Views and overlay presets
 - Each detected `ModuleDockingNode` has a black-and-white centre crosshair. When TUFX is installed and its post-processing layer is active on the flight camera, the docking-port image itself is desaturated using an optional ColorGrading volume. Without TUFX, the camera image remains in its normal colour but the reticle stays black-and-white.
@@ -41,3 +55,5 @@ Positions are calculated from the active vessel's reference orientation and KSP'
 
 ## Build and install
 GitHub Actions compiles against KSP 1.12.5 reference assemblies and publishes an installable `GameData` ZIP. The forward flight HUD is the default first view, docking-port views follow it, and the aft flight-HUD camera is offset 0.75 m toward vessel-up. A successful build from a version tag (`vX.Y.Z`) also refreshes the permanent direct-download file linked at the top of this README. Extract the ZIP into the KSP installation directory. Breaking Ground and Making History require no separate setup.
+
+
